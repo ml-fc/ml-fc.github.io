@@ -17,6 +17,7 @@ export const API = {
   myNextMatch: () => apiGet({ action: "my_next_match" }),
   mySeasonStats: (seasonId = "", includeHistory = false) =>
     apiGet({ action: "my_season_stats", seasonId, includeHistory: includeHistory ? 1 : 0 }),
+  saveSeasonPosition: (seasonId, position) => apiPost({ action: "save_season_position", seasonId, position }),
   seasonHonours: (offset = 0) => apiGet({ action: "season_honours", offset }),
   seasonAwards: (seasonId, admin = false) => apiGet({ action: admin ? "admin_season_awards" : "season_awards", seasonId }),
   awardsSeed: (seasonId, refresh = false) => apiPost({ action: "admin_awards_seed", seasonId, refresh }),
@@ -103,6 +104,7 @@ export const API = {
   userRemovePhoto: () => apiPost({ action: "user_remove_photo" }),
 
   saveTeamPositions: (code, team, positions) => apiPost({action:"save_team_positions",code,team,positions}),
+  suggestTeamPositions: (matchId, groups) => apiPost({ action: "admin_suggest_team_positions", matchId, groups }),
 
   // captain
   captainMovePlayerTeam: (code, playerName, team, positionX, positionY) =>

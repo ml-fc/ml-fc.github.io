@@ -15,6 +15,10 @@ async (page) => {
     const card = {overall:82,position:'ST',attributes:{PAC:80,SHO:86,PAS:78,DRI:84,DEF:65,PHY:83},honours,appearances:6,
       latestChanges:{overall:1,attributes:{SHO:2}},playerStatus:'INJURED',photoUrl:'/assets/icons/icon-512.png'};
     const season = {seasonId:'spring',name:'Spring 2026'};
+    const past = {seasonId:'winter',name:'Winter 2026',status:'CLOSED'};
+    let holdPast, failPast = false, failList = false, noCurrent = false;
+    let selectedPosition = '', failPosition = false;
+    const requestedSeasons = [];
     page.on('pageerror', error => errors.push(error.message));
     await context.addInitScript(user => {
       localStorage.setItem('mlfc_token_v1','card-fixture');
@@ -32,15 +36,41 @@ async (page) => {
       Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false});
     }, user);
     await context.route('https://mlfc-api.manorlakes-football.workers.dev/**', async route => {
-      const params = new URL(route.request().url()).searchParams;
+      const request = route.request();
+      const params = request.method() === 'POST' ? new URLSearchParams(request.postData()) : new URL(request.url()).searchParams;
       let result = {ok:true};
       switch (params.get('action')) {
         case 'me': result.user=user; break;
         case 'notifications': result.notifications=[]; break;
-        case 'seasons': Object.assign(result,{seasons:[season],currentSeasonId:'spring'}); break;
+        case 'seasons':
+          result = failList ? {ok:false,error:'Fixture list unavailable'} : {
+            ok:true,seasons:noCurrent ? [past] : [season,past],currentSeasonId:noCurrent ? '' : season.seasonId,
+          };
+          break;
         case 'leaderboard_season': result.rows=[{playerName:name,matchesPlayed:6,matchesRated:6,avgRating:8,fcCard:params.get('includeCards')==='1'?card:undefined}]; break;
         case 'player_history': Object.assign(result,{playerName:name,matches:[]}); break;
-        case 'my_season_stats': Object.assign(result,{season,fcCard:card,summary:{},matches:[]}); break;
+        case 'my_season_stats': {
+          const seasonId = params.get('seasonId');
+          requestedSeasons.push(seasonId);
+          if (seasonId === past.seasonId) {
+            if (holdPast) await holdPast;
+            result = failPast ? {ok:false,error:'Fixture season unavailable'} : {
+              ok:true,season:past,seasonId,
+              fcCard:{...card,overall:91,status:'FINAL',honours:{awards:[],potmWins:0}},
+              summary:{appearances:1,goals:3,averageRating:9.2},
+              matches:[{date:'2026-06-27',title:'Winter final',goals:3,rating:9.2,scoreHome:3,scoreAway:0}],
+            };
+          } else Object.assign(result,{
+            season,seasonId,fcCard:{...card,position:selectedPosition || 'ST'},summary:{},matches:[],
+            positionPreference:{editable:true,selected:selectedPosition,suggested:{position:'ST',source:'AWARD',awardName:'Best Attacker'}},
+          });
+          break;
+        }
+        case 'save_season_position':
+          assert(params.get('seasonId') === season.seasonId, 'Position saves are scoped to the open season');
+          if (failPosition) result = {ok:false,error:'Fixture position save failed'};
+          else { selectedPosition = params.get('position'); result.position = selectedPosition; }
+          break;
         case 'player_fc_card': Object.assign(result,{card,playerName:name}); break;
       }
       await route.fulfill({contentType:'application/json',body:JSON.stringify(result)});
@@ -133,7 +163,93 @@ async (page) => {
     assert(variants.shapePreserved && variants.noAwards && variants.match && variants.pixels.join(',')==='0,255','Base, POTM-only and PNG shield rendering');
     assert(variants.gated,'Legacy award data without a publication timestamp renders the standard card');
     assert(variants.defaultEdition==='Ballon d’Or','A new season ignores the previous season’s selection');
+    const seasonPicker = page.getByRole('combobox',{name:'Season',exact:true});
+    await page.setViewportSize({width:320,height:844});
+    assert(await seasonPicker.inputValue()===season.seasonId,'My season opens on the current season');
+    const positionDetails = page.locator('.seasonPosition');
+    const positionSummary = positionDetails.locator('summary');
+    await positionSummary.focus();
+    await page.keyboard.press('Enter');
+    const position = page.getByRole('combobox',{name:'Field position (optional)'});
+    const savePosition = positionDetails.getByRole('button',{name:'Save',exact:true});
+    assert(await position.inputValue()==='' && (await page.locator('#seasonPositionHelp').textContent()).includes('Best Attacker'),'Automatic is optional and explains the award suggestion');
+    failPosition = true;
+    await position.selectOption('LCB');
+    await savePosition.click();
+    await positionDetails.getByRole('status').filter({hasText:'Fixture position save failed'}).waitFor();
+    assert(await position.inputValue()==='LCB' && !await savePosition.isDisabled(),'A failed save retains the selection for retry');
+    failPosition = false;
+    await savePosition.click();
+    await positionDetails.getByRole('status').filter({hasText:'Position saved.'}).waitFor();
+    assert(await position.evaluate(el=>el===document.activeElement),'Save restores focus to the position control');
+    assert((await positionSummary.textContent()).includes('LCB'),'Summary displays the saved choice');
+    for (const width of [320,360,390,430,768,1440]) {
+      await page.setViewportSize({width,height:844});
+      assert(await position.evaluate(el=>el.getBoundingClientRect().height>=44 && el.getBoundingClientRect().width>=140 && document.documentElement.scrollWidth<=innerWidth),'Position form fits and is touch friendly at '+width);
+    }
+    await page.setViewportSize({width:390,height:844});
+    await page.getByRole('button',{name:'Dismiss notification'}).evaluateAll(buttons => buttons.forEach(button => button.click()));
+    await page.locator('.seasonPosition').screenshot({path:'output/playwright/my-season-position-390.png'});
+    await page.reload();
+    await positionSummary.getByText('LCB',{exact:true}).waitFor();
+    await positionSummary.click();
+    assert(await position.inputValue()==='LCB','The saved position survives reload');
+    await position.selectOption('');
+    await savePosition.click();
+    await positionDetails.getByRole('status').filter({hasText:'Position saved.'}).waitFor();
+    assert((await positionSummary.textContent()).includes('Auto · ST'),'Clearing restores the award default');
+    let releasePast;
+    holdPast = new Promise(resolve => { releasePast = resolve; });
+    const pastRequest = page.waitForRequest(r => r.url().includes('action=my_season_stats') && r.url().includes('seasonId=winter'));
+    await seasonPicker.focus();
+    await seasonPicker.selectOption(past.seasonId);
+    await pastRequest;
+    assert(await seasonPicker.evaluate(el=>el===document.activeElement),'Changing the season preserves selector focus');
+    assert(await page.locator('#shareSeason').isDisabled(),'Cannot share while a new season is loading');
+    await seasonPicker.selectOption(season.seasonId);
+    await picture.getByText('Best Attacker',{exact:true}).waitFor();
+    const pastResponse = page.waitForResponse(r=>r.url().includes('action=my_season_stats') && r.url().includes('seasonId=winter'));
+    releasePast();
+    holdPast = null;
+    await pastResponse;
+    assert(await picture.getByText('Best Attacker',{exact:true}).isVisible(),'A late response cannot replace the selected current card');
+
+    failPast = true;
+    await seasonPicker.selectOption(past.seasonId);
+    const retry = page.getByRole('button',{name:'Retry season card'});
+    await retry.waitFor();
+    failPast = false;
+    await retry.click();
+    await picture.getByText('91',{exact:true}).waitFor();
+    assert(!await positionDetails.isVisible(),'Closed seasons hide the position editor');
+    await page.locator('#seasonMatches').getByText('Winter final',{exact:true}).waitFor();
+    assert(await page.getByText('Season card locked',{exact:true}).isVisible(),'The finished season displays its locked card');
+    assert(await page.locator('#seasonSummary .seasonNumbers').getByText('9.2',{exact:true}).isVisible(),'Summary follows the chosen season');
+    assert(new URL(page.url()).hash==='#/season?seasonId=winter','Historical selection is reflected in the URL');
+    await page.setViewportSize({width:390,height:844});
+    await page.getByRole('button',{name:'Dismiss notification'}).evaluateAll(buttons => buttons.forEach(button => button.click()));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({path:'output/playwright/my-season-past-card.png',animations:'disabled'});
+    const historicalDownload = page.waitForEvent('download');
+    await page.locator('#shareSeason').click();
+    assert((await historicalDownload).suggestedFilename().includes('winter-2026'),'The downloaded filename identifies the historical season');
+    await page.reload();
+    await picture.getByText('91',{exact:true}).waitFor();
+    assert(await seasonPicker.inputValue()===past.seasonId,'Historical selection survives reload');
+    await page.goto('http://localhost:4173/#/season?seasonId=missing');
+    await picture.getByText('Best Attacker',{exact:true}).waitFor();
+    assert(await seasonPicker.inputValue()===season.seasonId && !requestedSeasons.includes('missing'),'An invalid season link falls back to the current season');
+    failList = true;
+    await page.reload();
+    await picture.getByText('Best Attacker',{exact:true}).waitFor();
+    const retryList = page.getByRole('button',{name:'Retry seasons'});
+    assert(await retryList.isVisible() && await seasonPicker.isDisabled(),'The current card remains available if the season list fails');
+    failList = false;
+    noCurrent = true;
+    await retryList.click();
+    await picture.getByText('91',{exact:true}).waitFor();
+    assert(await seasonPicker.inputValue()===past.seasonId,'With no current season, My season defaults to the latest available card');
     assert(!errors.length,errors.join('\n'));
-    return 'PASS: season, ladder, edition switching, rollover, custom names, accessible motion, POTM and both PNG export actions.';
+    return 'PASS: position save, retry, clear and responsive layout, season history, ladder, card editions and PNG exports.';
   } finally { await context.close(); }
 }

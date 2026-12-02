@@ -16,6 +16,8 @@ async (page) => {
     const calls = [];
     let meMode = 'offline';
     let releaseMe;
+    let positionMode = 'success';
+    let releasePositions;
     await page.route('https://mlfc-api.manorlakes-football.workers.dev/**', async route => {
       const req = route.request();
       const params = req.method()==='POST' ? new URLSearchParams(req.postData()) : new URL(req.url()).searchParams;
@@ -39,6 +41,13 @@ async (page) => {
       if (action==='notifications') data={ok:true,notifications:[],unreadCount:0};
       if (action==='admin_match_grounds') data={ok:true,grounds:[]};
       if (action==='admin_update_availability_limit') match.availabilityLimit=Number(params.get('availabilityLimit'));
+      if (action==='admin_suggest_team_positions') {
+        if (positionMode==='pending') await new Promise(resolve=>{releasePositions=resolve;});
+        if (positionMode==='fail') data={ok:false,error:'Fixture positions failed'};
+        else data.positions=JSON.parse(params.get('groups')).flatMap(({team,players})=>players.map((playerName,i)=>({
+          team,playerName,positionX:50,positionY:playerName==='Late Player'?82:i===0?94:8,
+        })));
+      }
       if (action==='admin_setup_internal') teams=[...JSON.parse(params.get('bluePlayers')).map(playerName=>({playerName,team:'BLUE'})),...JSON.parse(params.get('orangePlayers')).map(playerName=>({playerName,team:'ORANGE'}))];
       if (action==='admin_setup_opponent') teams=JSON.parse(params.get('mlfcPlayers')).map(playerName=>({playerName,team:'MLFC'}));
       await route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
@@ -81,6 +90,28 @@ async (page) => {
       assert(!await field.locator('.fieldRoster__tag[data-name="Late Player"]').isDisabled(),'Late player can be assigned during ratings');
       await field.locator('.fieldRoster__tag[data-name="Late Player"]').click();
       await field.locator(`[data-assign="${type==='INTERNAL'?'BLUE':'MLFC'}"]`).click();
+      const autoPositions = field.getByRole('button',{name:'Auto positions'});
+      const lateMarker = field.locator('.sharedPitch [data-name="Late Player"]');
+      const originalRole = await lateMarker.getAttribute('aria-label');
+      positionMode='fail';
+      await autoPositions.click();
+      await field.getByRole('status').filter({hasText:'Fixture positions failed'}).waitFor();
+      assert(await lateMarker.getAttribute('aria-label')===originalRole,'A failed suggestion keeps current positions');
+      positionMode='pending';
+      await autoPositions.click();
+      await field.getByRole('status').filter({hasText:'Finding positions'}).waitFor();
+      while (!releasePositions) await new Promise(resolve=>setTimeout(resolve,20));
+      await field.locator('[data-back]').click();
+      await field.locator('button[data-open]').first().click();
+      const suggestionResponse = page.waitForResponse(response=>response.request().postData()?.includes('action=admin_suggest_team_positions'));
+      releasePositions();
+      releasePositions=undefined;
+      await suggestionResponse;
+      assert(await lateMarker.getAttribute('aria-label')===originalRole,'Closing and reopening ignores the older suggestion');
+      positionMode='success';
+      await autoPositions.click();
+      await field.getByRole('status').filter({hasText:'Positions updated. Save to apply.'}).waitFor();
+      assert((await lateMarker.getAttribute('aria-label')).includes(', CB,'),'Suggested positions are applied to the editable draft');
       await field.locator('.sharedPitch [data-name="Late Player"]').click();
       await field.locator('[data-position]').selectOption('CM');
       await field.locator('[data-save]').click();

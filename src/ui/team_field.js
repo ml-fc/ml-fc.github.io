@@ -130,6 +130,7 @@ export function mountTeamField(root, options) {
   let pending = '';
   let suppressClick = false;
   let dirty = false;
+  let positionRequest = null;
   const editable = !options.disabled;
   const showRoster = Boolean(options.onAssign || options.onRemove);
   const owner = name => groups.find(g => g.players.includes(name));
@@ -193,6 +194,11 @@ export function mountTeamField(root, options) {
   }
 
   function close() {
+    if (positionRequest) {
+      positionRequest = null;
+      root.querySelector('[data-reset]').disabled = false;
+      root.querySelector('[data-field-status]').textContent = pending;
+    }
     root.dataset.fieldOpen = '';
     root.querySelector('dialog')?.close();
     root.querySelector('[data-open]')?.focus();
@@ -269,13 +275,47 @@ export function mountTeamField(root, options) {
     bind('[data-save]', saveAndClose);
     bind('[data-captain]', () => { if (canCaptain(selected)) options.onCaptain(selected, owner(selected).team); });
     bind('[data-remove]', () => options.onRemove(selected));
-    bind('[data-reset]', () => {
-      dirty = true;
-      for (const group of groups) {
-        const randomized = randomGoalkeeperPositions(group.players);
-        for (const name of group.players) if (canMove(name)) positions[name] = randomized[name];
+    bind('[data-reset]', async event => {
+      const button = event.currentTarget;
+      if (options.onAutoPositions && navigator.onLine) {
+        const request = Symbol();
+        positionRequest = request;
+        const status = root.querySelector('[data-field-status]');
+        button.disabled = true;
+        status.textContent = 'Finding positions…';
+        const result = await options.onAutoPositions(groups.map(({team, players}) => ({team, players})));
+        if (positionRequest !== request) return;
+        positionRequest = null;
+        if (!button.isConnected || !dialog.open) return;
+        if (!result.ok || !Array.isArray(result.positions)) {
+          status.textContent = result.error || 'Could not find positions. Try again.';
+          button.disabled = false;
+          button.focus();
+          return;
+        }
+        const proposed = positionMap(result.positions);
+        for (const group of groups) {
+          for (const name of group.players) {
+            if (canMove(name) && Object.hasOwn(proposed, name)) positions[name] = proposed[name];
+          }
+        }
+        if (!result.positions.length) {
+          status.textContent = 'Assign players to a team first.';
+          button.disabled = false;
+          button.focus();
+          return;
+        }
+        pending = 'Positions updated. Save to apply.';
+      } else {
+        for (const group of groups) {
+          const randomized = randomGoalkeeperPositions(group.players);
+          for (const name of group.players) if (canMove(name)) positions[name] = randomized[name];
+        }
+        if (options.onAutoPositions) pending = 'Default positions applied offline. Save when back online.';
       }
+      dirty = true;
       options.onChange?.(); draw();
+      root.querySelector('[data-reset]')?.focus();
     });
     root.querySelectorAll('[data-assign]').forEach(button => { button.onclick = () => options.onAssign(selected, button.dataset.assign); });
 

@@ -3175,6 +3175,7 @@ function renderManageUI(root, data, routeToken, { fromCache = true, prevView = "
       mountTeamField(manageBody.querySelector("#opponentTeamPreview"), {
         groups:[{team:"MLFC",label:homeTeamName,players:squad,captain:opponentCaptain}],positions:fieldPositions,photos:playerPhotos,pool:yesPlayers,disabled:isEditLocked,captainEditable:!captainEditLocked,
         note:resultsStarted ? "Players and positions remain editable during ratings. Update availability, then save the team field before notifying players." : "Availability changes are reflected automatically. Save field edits before notifying players.",
+        onAutoPositions:groups => API.suggestTeamPositions(m.matchId, groups),
         onResetDraft:(event) => clearLocalDraftsAndReload(event?.currentTarget),
         onChange:updateOpponentDraft,
         onDraft:updateOpponentDraft,
@@ -3314,8 +3315,8 @@ function renderManageUI(root, data, routeToken, { fromCache = true, prevView = "
   const teamAutomationNote = resultsStarted
     ? "Players and positions remain editable during ratings. Availability changes keep the saved teams; save field edits before notifying players."
     : teamSelectionMode === "MANUAL"
-    ? "Admin adjustments stay fixed. New players are balanced by strength and recent outfield roles; goalkeepers rotate separately."
-    : "Teams balance strength and recent outfield roles automatically. Goalkeepers are rotated randomly and do not affect role balancing.";
+    ? "Saved assignments stay fixed. New players are placed using recent form and preferred positions."
+    : "Teams balance recent form and preferred positions. Goalkeepers rotate when there are several options.";
   const savedInternal = { blue: [...blue], orange: [...orange], captainBlue, captainOrange };
   const internalDraft = lsGet(setupDraftKey(m.matchId));
 
@@ -3538,6 +3539,7 @@ function renderManageUI(root, data, routeToken, { fromCache = true, prevView = "
       groups: [{team:"BLUE",label:homeTeamName,players:blue,captain:captainBlue},{team:"ORANGE",label:awayTeamName,players:orange,captain:captainOrange}],
       positions:fieldPositions, photos:playerPhotos, pool:yesPlayers, disabled:isEditLocked,captainEditable:!captainEditLocked,
       note:teamAutomationNote,
+      onAutoPositions:groups => API.suggestTeamPositions(m.matchId, groups),
       onResetDraft:(event) => clearLocalDraftsAndReload(event?.currentTarget),
       onChange:updateInternalDraft,
       onDraft:updateInternalDraft,
