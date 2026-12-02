@@ -101,7 +101,7 @@ async (page) => {
     assert(await second.getByRole('radio',{name:players[1],exact:true}).isChecked(),'Refresh preserves unsaved choice');
     assert(await page.locator('[data-refresh]').evaluate(el=>el===document.activeElement),'Refresh retains keyboard focus');
     // Closed, draft and ineligible categories must not inflate pending counts.
-    awards.push({...awards[0],awardId:'closed',name:'Final category',status:'CLOSED',canVote:false,winners:[players[2]],results:[{playerName:players[2],votes:4}]},
+    awards.push({...awards[0],awardId:'closed',name:'Final category',status:'CLOSED',publishedAt:'2026-01-01T00:00:00.000Z',canVote:false,winners:[players[2]],results:[{playerName:players[2],votes:4}]},
       {...awards[0],awardId:'draft',name:'Draft category',status:'DRAFT',canVote:false,myVote:''},
       {...awards[0],awardId:'ineligible',name:'Restricted category',canVote:false,myVote:''});
     await page.getByRole('button',{name:'Refresh awards and leaders'}).click();
