@@ -1,4 +1,4 @@
-import { fcCardHtml, fcCardUpdateHtml } from "../ui/fc_card.js";
+import { fcCardHtml, fcCardUpdateHtml, drawFcCard } from "../ui/fc_card.js";
 // src/pages/leaderboard.js
 import { API } from "../api/endpoints.js";
 import { toastError, toastSuccess } from "../ui/toast.js";
@@ -156,7 +156,38 @@ function renderPlayerHistory(dialog, data) {
 }
 
 function leaderboardCardHtml(card,name){
-  return `<div class="leaderCardWrap">${fcCardHtml(card,name)}${fcCardUpdateHtml(card)}</div>`;
+  return `<div class="leaderCardWrap"><div class="leaderCardPreview">${fcCardHtml(card,name)}<button class="btn gray leaderCardDownload" type="button" data-download-fc-card aria-label="Download ${esc(name)} FC card" title="Download FC card (transparent PNG)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/></svg></button></div>${fcCardUpdateHtml(card)}</div>`;
+}
+
+async function downloadFcCard(button, card, name) {
+  if (button.disabled) return;
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  try {
+    // An untouched canvas stays transparent outside the card's SVG silhouette.
+    const canvas = document.createElement("canvas");
+    canvas.width = 1200;
+    canvas.height = 1500;
+    await drawFcCard(canvas.getContext("2d"), card, name, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+    if (!blob) throw new Error("Could not create card image");
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `mlfc-${String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "player"}-card.png`;
+    document.body.append(link);
+    try { link.click(); }
+    finally {
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    toastSuccess("FC card downloaded.");
+  } catch {
+    toastError("Could not download the FC card. Please try again.");
+  } finally {
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+  }
 }
 
 function isLeaderboardRouteActive() {
@@ -292,6 +323,8 @@ export async function renderLeaderboardPage(root, query, tokenFromRouter) {
     if (!out?.ok||!cardOut?.ok) { dialog.close(); return toastError(out?.error||cardOut?.error || "Could not load player card"); }
     renderPlayerHistory(dialog, out);
     dialog.querySelector(".playerSheet__head").insertAdjacentHTML("afterend",leaderboardCardHtml(cardOut.card,playerName));
+    const downloadButton = dialog.querySelector("[data-download-fc-card]");
+    downloadButton.onclick = () => downloadFcCard(downloadButton, cardOut.card, playerName);
   });
 
   async function refreshLeaderboard(opts = {}) {
