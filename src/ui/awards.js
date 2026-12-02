@@ -3,6 +3,7 @@ import { API } from '../api/endpoints.js';
 import { toastSuccess, toastError, toastInfo } from './toast.js';
 import { playerPhotoHtml } from './player_photo.js';
 import { getCachedUser } from '../auth.js';
+import { awardPlacings, createWinnerImages } from './award_winner_image.js';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const awardUrl = seasonId => `${location.origin}${location.pathname}#/awards?seasonId=${encodeURIComponent(seasonId)}`;
@@ -152,8 +153,15 @@ export async function openSeasonAwards(seasonId) {
     data=check(ballot);
     if(!modal.open)return;
     modal.querySelector('.awardsDialog__head p').textContent=data.season.name;
-    body.innerHTML=`${leadersHtml(leaders)}<div class="awardsDeskIntro"><div><h3>Voting categories</h3><p>Use the pencil beside an award to edit its name and nominees. Existing votes stay intact; individual choices stay private.</p></div><div class="awardsDeskIntro__actions">${data.awards.some(a=>a.status==='OPEN')?'<button class="btn" data-share-voting type="button">Share voting image</button>':''}<button class="btn primary" data-add type="button">+ Add award</button></div></div><div class="awardAdminList">${data.awards.map(a=>`<article class="awardAdminCard" data-award="${esc(a.awardId)}"><div class="awardCardHead"><div><span class="awardState awardState--${esc(String(a.status).toLowerCase())}">${stateLabel(a)}</span><div class="awardNameRow"><h3>${esc(a.name)}</h3>${a.status!=='CLOSED'?`<button class="awardEditButton" data-edit type="button" aria-label="${esc(`Edit ${a.name}`)}" title="Edit award"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15l-1 6Z"/></svg></button>`:''}</div></div><span class="awardEmblem" aria-hidden="true">${a.kind==='BALLONDOR'?'◉':'✦'}</span></div><p class="small">${a.nominees.length} nominees</p>${deadlineHtml(a)}${a.status==='DRAFT'?`<div class="awardNomineeStrip">${a.nominees.slice(0,5).map(n=>`<span>${esc(n.playerName)}</span>`).join('')}${a.nominees.length>5?`<span>+${a.nominees.length-5}</span>`:''}</div><div class="awardActions">${a.kind==='BALLONDOR'?'<button class="btn" data-top20 type="button">Refresh top 20</button>':''}<button class="btn primary" data-command="open" type="button">Open voting</button><button class="btn dangerGhost" data-command="delete" type="button">Remove award</button></div>`:`${participation(a)}${a.status==='CLOSED'?`${resultHtml(a,true)}<p class="small">${a.publishedAt?'Results are published to players.':'Admin preview only. Players cannot see winners or vote totals until you publish.'}</p>`:''}<div class="awardActions">${a.status==='CLOSED' && !a.publishedAt?'<button class="btn primary" data-command="publish" type="button">Publish results</button>':''}${a.status==='OPEN'?'<button class="btn primary" data-command="notify" type="button">Notify all</button><button class="btn" data-command="remind" type="button">Remind pending</button>':''}<button class="btn" data-share type="button">Share voter image</button><button class="btn" data-participation type="button">Who voted?</button>${a.status==='OPEN'?'<button class="btn gray" data-command="close" type="button">Close voting</button><button class="btn dangerGhost" data-command="delete" type="button">Remove award</button>':''}</div>`}</article>`).join('')}</div><p class="awardsFootnote">Golden Boot, Highest Rated (10 rated matches), Most Assists, Most Man of the Match and Most Appearances publish automatically after the season ends and all matches finish.</p><button class="btn" data-refresh type="button">Refresh awards & leaders</button>`;
+    body.innerHTML=`${leadersHtml(leaders)}<div class="awardsDeskIntro"><div><h3>Voting categories</h3><p>Use the pencil beside an award to edit its name and nominees. Existing votes stay intact; individual choices stay private.</p></div><div class="awardsDeskIntro__actions"><button class="btn" data-share-all-winners type="button" ${data.awards.some(a=>a.status==='CLOSED')?'':'disabled'}>Share all winners image</button>${data.awards.some(a=>a.status==='OPEN')?'<button class="btn" data-share-voting type="button">Share voting image</button>':''}<button class="btn primary" data-add type="button">+ Add award</button></div></div><div class="awardAdminList">${data.awards.map(a=>`<article class="awardAdminCard" data-award="${esc(a.awardId)}"><div class="awardCardHead"><div><span class="awardState awardState--${esc(String(a.status).toLowerCase())}">${stateLabel(a)}</span><div class="awardNameRow"><h3>${esc(a.name)}</h3>${a.status!=='CLOSED'?`<button class="awardEditButton" data-edit type="button" aria-label="${esc(`Edit ${a.name}`)}" title="Edit award"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15l-1 6Z"/></svg></button>`:''}</div></div><span class="awardEmblem" aria-hidden="true">${a.kind==='BALLONDOR'?'◉':'✦'}</span></div><p class="small">${a.nominees.length} nominees</p>${deadlineHtml(a)}${a.status==='DRAFT'?`<div class="awardNomineeStrip">${a.nominees.slice(0,5).map(n=>`<span>${esc(n.playerName)}</span>`).join('')}${a.nominees.length>5?`<span>+${a.nominees.length-5}</span>`:''}</div><div class="awardActions">${a.kind==='BALLONDOR'?'<button class="btn" data-top20 type="button">Refresh top 20</button>':''}<button class="btn primary" data-command="open" type="button">Open voting</button><button class="btn dangerGhost" data-command="delete" type="button">Remove award</button></div>`:`${participation(a)}${a.status==='CLOSED'?`${resultHtml(a,true)}<p class="small">${a.publishedAt?'Results are published to players.':'Admin preview only. Players cannot see winners or vote totals until you publish.'}</p>`:''}<div class="awardActions">${a.status==='CLOSED'?'<button class="btn" data-share-winners type="button">Share winner image</button>':''}${a.status==='CLOSED' && !a.publishedAt?'<button class="btn primary" data-command="publish" type="button">Publish results</button>':''}${a.status==='OPEN'?'<button class="btn primary" data-command="notify" type="button">Notify all</button><button class="btn" data-command="remind" type="button">Remind pending</button>':''}<button class="btn" data-share type="button">Share voter image</button><button class="btn" data-participation type="button">Who voted?</button>${a.status==='OPEN'?'<button class="btn gray" data-command="close" type="button">Close voting</button><button class="btn dangerGhost" data-command="delete" type="button">Remove award</button>':''}</div>`}</article>`).join('')}</div><p class="awardsFootnote">Golden Boot, Highest Rated (10 rated matches), Most Assists, Most Man of the Match and Most Appearances publish automatically after the season ends and all matches finish.</p><button class="btn" data-refresh type="button">Refresh awards & leaders</button>`;
     body.querySelector('[data-add]').onclick=()=>editAward(null,data,refresh);
+    body.querySelector('[data-share-all-winners]').onclick=e=>{
+      const trigger=e.currentTarget;
+      run(trigger,async()=>{
+        const fresh=check(await API.seasonAwards(seasonId,true));
+        if(modal.open)await shareWinners(null,fresh.season,trigger,fresh.awards);
+      });
+    };
     body.querySelector('[data-share-voting]')?.addEventListener('click',e=>{
       const button=e.currentTarget;
       run(button,async()=>{
@@ -171,6 +179,15 @@ export async function openSeasonAwards(seasonId) {
         if(!fresh)throw new Error('This award was removed. Refresh awards to continue.');
         if(modal.open)await shareParticipation(fresh,data.season.name);
       }));
+      card.querySelector('[data-share-winners]')?.addEventListener('click',e=>{
+        const trigger=e.currentTarget;
+        run(trigger,async()=>{
+          const fresh=check(await API.seasonAwards(seasonId,true));
+          const award=fresh.awards.find(x=>x.awardId===a.awardId);
+          if(!award)throw new Error('This award was removed. Refresh awards to continue.');
+          if(modal.open)await shareWinners(award,fresh.season,trigger);
+        });
+      });
       card.querySelector('[data-participation]')?.addEventListener('click',e=>run(e.currentTarget,async()=>{
         const fresh=check(await API.seasonAwards(seasonId,true)).awards.find(x=>x.awardId===a.awardId);
         if(!fresh)throw new Error('This award was removed. Refresh awards to continue.');
@@ -190,6 +207,53 @@ export async function openSeasonAwards(seasonId) {
   try { check(await API.awardsSeed(seasonId));await refresh(); }
   catch(e) {body.innerHTML=`<div class="emptyState"><b>Awards could not load</b><span>${esc(e.message)}</span><button class="btn" data-retry type="button">Try again</button></div>`;body.querySelector('[data-retry]').onclick=()=>{modal.close();openSeasonAwards(seasonId);};}
 }
+async function shareWinners(award,season,trigger,allAwards=null) {
+  const overview=allAwards!==null;
+  if(!overview && award.status!=='CLOSED')throw new Error('Close voting before sharing a winner image.');
+  const closed=overview?allAwards.filter(a=>a.status==='CLOSED'):[award];
+  const placings=closed.flatMap(a=>awardPlacings(a.results).filter(p=>!overview || p.place===1)
+    .map(p=>({...p,awardId:a.awardId,awardName:a.name})));
+  if(!placings.length)return toastInfo(overview?'There are no closed award winners to share yet.':'No votes were cast. There are no winners to share.');
+  if(overview)award={name:'Season award winners',publishedAt:closed.every(a=>a.publishedAt)?'published':''};
+  const title=overview?'Share all winners image':'Share winner image';
+  const modal=dialog(title,`${award.name} · ${season.name}`,trigger);
+  const host=modal.querySelector('.awardsDialog__body');
+  host.innerHTML='<p class="small" role="status">Creating winner image with season FC cards…</p>';
+  const urls=[];
+  modal.addEventListener('close',()=>urls.forEach(url=>URL.revokeObjectURL(url)),{once:true});
+  try {
+    const cards=new Map();
+    const playerKey=name=>name.trim().toLowerCase();
+    const players=[...new Map(placings.map(p=>[playerKey(p.playerName),p.playerName])).values()];
+    // Only fetch podium players; a winner across several categories needs one card.
+    for(let i=0;i<players.length;i+=3) {
+      if(!modal.open)return;
+      await Promise.all(players.slice(i,i+3).map(async name=>{
+        const result=check(await API.playerFcCard(season.seasonId,name));
+        if(!result.card)throw new Error(`Could not load ${name}’s FC card. Try again.`);
+        cards.set(playerKey(name),result.card);
+      }));
+    }
+    if(!modal.open)return;
+    const entries=placings.map(p=>({...p,card:cards.get(playerKey(p.playerName))}));
+    const files=await createWinnerImages(award,season,entries,{overview});
+    if(!modal.open)return;
+    urls.push(...files.map(file=>URL.createObjectURL(file)));
+    const privacy=award.publishedAt?'Final results':overview?'Admin preview · includes unpublished results':'Admin preview · results not published';
+    const text=`${season.name} · ${award.name}\n${privacy}\n\n${placings.map(p=>`${overview?p.awardName+' · ':''}${p.label}: ${p.playerName} · ${p.votes} ${p.votes===1?'vote':'votes'}`).join('\n')}`;
+    let canShare=false;
+    try {canShare=Boolean(navigator.share && navigator.canShare?.({files}));} catch {}
+    const previewNote=award.publishedAt?'These results are already published.':overview?'Admin preview. This image includes unpublished results.':'Admin preview. These results are still private in the app.';
+    host.innerHTML=`<p class="small">${previewNote} Sharing this image does not publish results to users.${overview?` Winners from ${new Set(placings.map(p=>p.awardId)).size} closed award categories.`:''}</p>${files.map((file,i)=>`<img class="awardSharePreview" src="${urls[i]}" alt="${esc(`${award.name} FC cards and vote counts${files.length>1?`, image ${i+1} of ${files.length}`:''}`)}" />`).join('')}<div class="awardActions">${canShare?`<button class="btn primary" data-share-winner-file type="button">Share ${files.length===1?'image':'images'}</button>`:''}${files.map((file,i)=>`<a class="btn ${canShare?'':'primary'}" href="${urls[i]}" download="${file.name}">Download image${files.length>1?` ${i+1}`:''}</a>`).join('')}<button class="btn" data-copy-winners type="button">Copy results text</button></div><p class="small">${canShare?'Choose WhatsApp, then select your admin group.':'Download the image and attach it in your admin WhatsApp group. You can copy the results text as a caption.'}${files.length>1?' Large ties are split across images so every card remains readable.':''}</p><details class="awardResults"><summary>${overview?'Winners & vote counts':'Podium & vote counts'}</summary><p class="small">Equal vote totals share a place.${overview?'':' Places after a tie are skipped.'}</p>${placings.map(p=>`<div><span>${overview?`${esc(p.awardName)} · `:''}${esc(p.label)} · ${esc(p.playerName)}</span><b>${p.votes} ${p.votes===1?'vote':'votes'}</b></div>`).join('')}</details>`;
+    host.querySelector('[data-copy-winners]').onclick=e=>run(e.currentTarget,async()=>{await navigator.clipboard.writeText(text);toastSuccess('Results text copied.');});
+    host.querySelector('[data-share-winner-file]')?.addEventListener('click',e=>run(e.currentTarget,()=>navigator.share({files,title:`${season.name} · ${award.name}`,text})));
+  } catch(error) {
+    if(!modal.open)return;
+    modal.close();
+    throw error;
+  }
+}
+
 function editAward(a,data,refresh) {
   const modal=dialog(a?'Edit award':'Create an award',data.season.name);
   const body=modal.querySelector('.awardsDialog__body');
