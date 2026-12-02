@@ -17,7 +17,7 @@ async page => {
       const {cardEdition} = await import('/src/ui/fc_card_editions.js');
       const cache = await caches.open('mlfc-static-' + build);
       for (const [kind, name] of [['BALLONDOR','Ballon d’Or'], ['goals','Golden Boot'], ['CUSTOM','Fair Play'], ['CUSTOM','Volunteer of the Year'], ['match','Player of the Match']]) {
-        const card = {honours:{awards:kind === 'match' ? [] : [{kind,name}], potmWins:1}};
+        const card = {honours:{awards:kind === 'match' ? [] : [{kind,name,publishedAt:'2026-06-02T01:00:00Z'}], potmWins:1}};
         const edition = cardEdition(card);
         const foil = await cache.match(edition.theme.material);
         if (!foil) throw new Error(name + ' foil missing from the install cache');

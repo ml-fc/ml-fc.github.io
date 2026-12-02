@@ -76,7 +76,8 @@ const priority = ['BALLONDOR', 'goals', 'avgRating', 'assists', 'potmAwards', 'm
 export function cardEdition(card) {
   const honours = card.honours;
   const awards = (Array.isArray(honours?.awards) ? honours.awards : [])
-    .filter(award => typeof award?.name === 'string' && award.name.trim())
+    .filter(award => typeof award?.name === 'string' && award.name.trim()
+      && typeof award.publishedAt === 'string' && award.publishedAt.trim())
     .sort((a, b) => priority.indexOf(a.kind) - priority.indexOf(b.kind) || a.name.localeCompare(b.name));
   const wins = Number(honours?.potmWins);
   const potmWins = Number.isSafeInteger(wins) && wins > 0 ? wins : 0;

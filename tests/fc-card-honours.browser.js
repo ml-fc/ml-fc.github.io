@@ -10,6 +10,7 @@ async (page) => {
     const longTitle = 'Community & Club <Spirit> Award for Outstanding Leadership and Kindness';
     const awards = [custom('attacker','Best Attacker'), {kind:'goals',name:'Golden Boot'}, custom('fair','Fair Play'),
       {kind:'BALLONDOR',name:'Ballon d’Or'}, custom('special',longTitle)];
+    awards.forEach(award => { award.publishedAt = '2026-06-02T01:00:00Z'; });
     const honours = {previousSeason:{name:'Winter 2026',seasonId:'winter'}, awards, potmWins:2};
     const card = {overall:82,position:'ST',attributes:{PAC:80,SHO:86,PAS:78,DRI:84,DEF:65,PHY:83},honours,appearances:6,
       latestChanges:{overall:1,attributes:{SHO:2}},playerStatus:'INJURED',photoUrl:'/assets/icons/icon-512.png'};
@@ -104,17 +105,20 @@ async (page) => {
     const variants = await page.evaluate(async ({card,name}) => {
       const {fcCardSvg,fcCardHtml,drawFcCard}=await import('/src/ui/fc_card.js');
       const {cardEdition}=await import('/src/ui/fc_card_editions.js');
-      const withTitle = title => ({...card,honours:{...card.honours,awards:[{kind:'CUSTOM',name:title}]}});
+      const withTitle = title => ({...card,honours:{...card.honours,awards:[{kind:'CUSTOM',name:title,publishedAt:'2026-06-02T01:00:00Z'}]}});
       const finish = title => cardEdition(withTitle(title)).theme;
       const otherSeason = {...card,honours:{...card.honours,previousSeason:{seasonId:'another', name:'Another season'}}};
       const doc = new DOMParser().parseFromString(fcCardHtml(otherSeason,name),'text/html');
       const matchOnly = {...card,photoUrl:'',honours:{awards:[],potmWins:3}};
+      const stale = {...card,honours:{...card.honours,awards:[{kind:'goals',name:'Golden Boot'}],potmWins:0}};
+      const gated = !cardEdition(stale) && !fcCardSvg(stale,name).includes('Golden Boot');
       const historical = fcCardSvg({...card,honours:undefined},name);
       const shield = svg => new DOMParser().parseFromString(svg,'image/svg+xml').querySelector('clipPath[id$="-clip"] path')?.getAttribute('d');
       const canvas=document.createElement('canvas');canvas.width=600;canvas.height=750;
       const ctx=canvas.getContext('2d');
       await drawFcCard(ctx,matchOnly,name,0,0,600,750);
       return {
+        gated,
         categories:['Best Attacker','Fair Play','Golden Glove','Best Defender','Best Midfielder','Most Improved','Players’ Player','Golden Boot','Golden Ball'].map(t=>finish(t).emblem),
         newCategory:finish('Volunteer of the Year'),different:finish('Training Champion'),
         defaultEdition:doc.querySelector('option[selected]').textContent,
@@ -127,6 +131,7 @@ async (page) => {
     assert(variants.categories.join(',')==='strike,olive,glove,shield,pass,rise,crown,boot,ball','Recognized custom categories have their own emblems');
     assert(variants.newCategory.emblem==='cup' && variants.newCategory.base!==variants.different.base, 'New awards automatically receive distinctive colours');
     assert(variants.shapePreserved && variants.noAwards && variants.match && variants.pixels.join(',')==='0,255','Base, POTM-only and PNG shield rendering');
+    assert(variants.gated,'Legacy award data without a publication timestamp renders the standard card');
     assert(variants.defaultEdition==='Ballon d’Or','A new season ignores the previous season’s selection');
     assert(!errors.length,errors.join('\n'));
     return 'PASS: season, ladder, edition switching, rollover, custom names, accessible motion, POTM and both PNG export actions.';

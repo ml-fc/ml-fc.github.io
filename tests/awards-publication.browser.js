@@ -8,6 +8,7 @@ async (page) => {
     const errors=[],calls=[];
     page.on('pageerror',e=>errors.push(e.message));
     const season={seasonId:'fixture-publication',name:'Awards season',status:'CLOSED',startDate:'2020-01-01',endDate:'2020-12-31'};
+    const statAwards=[{name:'Golden Boot',metric:'goals',value:9,winners:['Carol']}];
     const players=['Admin','Alice','Bob','Carol'];
     const make=(id,status)=>({awardId:id,seasonId:season.seasonId,name:`${id} award`,kind:'CUSTOM',status,publishedAt:'',revision:1,deadline:'2099-12-20T08:00:00.000Z',nominees:players.map(playerName=>({playerName})),totalVotes:3,totalEligible:4,voted:['Admin','Alice','Carol'],pending:['Bob'],canVote:status==='OPEN',myVote:'Bob'});
     const results=[{playerName:'Bob',votes:2},{playerName:'Carol',votes:1},{playerName:'Admin',votes:0},{playerName:'Alice',votes:0}];
@@ -26,8 +27,13 @@ async (page) => {
       if(action==='public_matches_meta')data={ok:true,fingerprint:'fixture',latestCode:''};
       if(action==='my_next_match')data={ok:true,match:null};
       // Deliberately include private ballots here to exercise the frontend's rollout guard too.
-      if(action==='season_honours')data={ok:true,current:null,seasons:[{...season,matchCount:1,playerCount:4,goals:0,awards:[],rows:[],ballots:awards.filter(a=>a.status==='CLOSED')}],hasMore:false};
+      if(action==='season_honours')data={ok:true,current:null,seasons:[{...season,matchCount:1,playerCount:4,goals:0,awards:statAwards,rows:[],ballots:awards.filter(a=>a.status==='CLOSED')}],hasMore:false};
       if(action==='season_awards'||action==='admin_season_awards')data={ok:true,season,players,awards:awards.map(a=>action==='admin_season_awards'?a:Object.fromEntries(Object.entries(a).filter(([key])=>!['voted','pending'].includes(key) && (leakLegacyResults || a.publishedAt || !['winners','results'].includes(key)))))};
+      if(action==='admin_season_awards') Object.assign(data,{statAwards,canPublishStatAwards:!season.statAwardsPublishedAt});
+      if(action==='season_awards' && (leakLegacyResults || season.statAwardsPublishedAt)) data.statAwards=statAwards;
+      if(action==='admin_stat_awards_publish'){
+        season.statAwardsPublishedAt='2026-12-02T01:00:00.000Z';
+      }
       if(action==='admin_award_close')Object.assign(awards.find(a=>a.awardId===params.get('awardId')),{status:'CLOSED',canVote:false,winners:['Bob'],results,revision:2});
       if(action==='admin_award_publish'){
         if(publishGate)await publishGate;
@@ -53,6 +59,7 @@ async (page) => {
     await page.getByRole('button',{name:'Refresh awards and leaders'}).click();
     await page.waitForFunction(()=>!document.querySelector('[data-refresh][aria-busy]'));
     assert(await expired.locator('.awardWinner,.awardResults').count()===0,'Legacy response cannot reveal unpublished results');
+    assert(await page.getByText('Statistical award winners',{exact:false}).count()===0,'Cached statistical winners cannot appear before publication');
     leakLegacyResults=false;
     const published=page.locator('.awardBallots [data-id="Published"]');
     await published.locator(':scope > summary').click();
@@ -65,6 +72,16 @@ async (page) => {
       const {openSeasonAwards}=await import('/src/ui/awards.js');await openSeasonAwards(seasonId);
     },season.seasonId);
     const console=page.getByRole('dialog',{name:'Season awards',exact:true});
+    const publishStats=console.getByRole('button',{name:'Publish statistical awards',exact:true});
+    assert(await console.getByRole('heading',{name:'Statistical awards preview',exact:true}).isVisible(),'Admin sees a preview before statistical publication');
+    page.once('dialog',dialog=>dialog.dismiss());
+    await publishStats.click();
+    assert(!calls.some(c=>c.action==='admin_stat_awards_publish'),'Cancelling statistical publication makes no write');
+    page.once('dialog',dialog=>dialog.accept());
+    await publishStats.click();
+    await console.getByRole('heading',{name:'Published statistical awards',exact:true}).waitFor();
+    assert(await publishStats.count()===0,'Statistical publication action is replaced by published results');
+    assert(calls.some(c=>c.action==='admin_stat_awards_publish' && c.payload.seasonId===season.seasonId),'Statistical publication targets the selected season');
     const live=console.locator('[data-award="Live"]');
     const privateCard=console.locator('[data-award="Expired"]');
     assert(await privateCard.locator('.awardWinner').isVisible(),'Admin sees private winner');
@@ -113,6 +130,7 @@ async (page) => {
     await page.setViewportSize({width:390,height:844});
     await console.getByRole('button',{name:'Close dialog',exact:true}).click();
     await page.getByRole('button',{name:'Refresh awards and leaders'}).click();
+    await page.getByText('Statistical award winners',{exact:false}).waitFor();
     const released=page.locator('.awardBallots [data-id="Live"]');
     await released.locator('.awardState').filter({hasText:'Published'}).waitFor();
     await released.locator(':scope > summary').click();
@@ -127,7 +145,7 @@ async (page) => {
     const history=page.locator('[data-season-history]');
     await history.locator('.seasonHonours').waitFor();
     const honourText=await history.textContent();
-    assert(honourText.includes('Live award') && honourText.includes('Published award'),'Public honours includes released awards');
+    assert(honourText.includes('Live award') && honourText.includes('Published award') && honourText.includes('Golden Boot'),'Public honours includes released awards');
     assert(!honourText.includes('Expired award'),'Public honours hides unpublished categories even with legacy payload');
     assert(errors.length===0,`No runtime errors: ${errors.join('; ')}`);
     return {result:'passed',checks:'private admin winner and full vote totals; player and public honours privacy; close/publish separation; cancellation, errors and retry; double-submit guard; revision payload; independent categories; 320–1280px layouts'};

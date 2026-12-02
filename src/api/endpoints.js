@@ -21,6 +21,7 @@ export const API = {
   seasonAwards: (seasonId, admin = false) => apiGet({ action: admin ? "admin_season_awards" : "season_awards", seasonId }),
   awardsSeed: (seasonId, refresh = false) => apiPost({ action: "admin_awards_seed", seasonId, refresh }),
   awardSave: (payload) => apiPost({ action: "admin_award_save", ...payload }),
+  publishStatAwards: (seasonId) => apiPost({ action: "admin_stat_awards_publish", seasonId }),
   awardCommand: (awardId, command, payload = {}) => apiPost({ action: `admin_award_${command}`, awardId, ...payload }),
   awardVote: (awardId, candidateName) => apiPost({ action: "award_vote", awardId, candidateName }),
   // seasons
