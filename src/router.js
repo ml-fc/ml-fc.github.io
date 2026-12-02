@@ -132,7 +132,8 @@ async function renderRoute() {
   // Login page content depends on auth state, so always re-render it.
   // Score/ratings actions happen on the captain page. Re-render match and admin
   // whenever they are revisited so hidden route DOM cannot show stale results.
-  const shouldRender = firstTime || (fullHash !== lastHash) || route === "#/login" || route === "#/admin" || route === "#/match" || route === "#/awards";
+  // Returning to My Season also picks up newly published honours and match wins.
+  const shouldRender = firstTime || (fullHash !== lastHash) || route === "#/login" || route === "#/admin" || route === "#/match" || route === "#/awards" || route === "#/season";
   LAST_HASH_BY_ROUTE[route] = fullHash;
 
   if (!shouldRender) return;

@@ -2778,6 +2778,45 @@ body[data-weekly-theme] textarea:focus-visible { outline:none; box-shadow:var(--
 .leaderCardWrap{display:grid;justify-items:center;padding:8px 0 22px}.fcCard--dialog{width:min(100%,330px)}
 .fcPlayerCard{width:min(100%,390px);margin:0;filter:drop-shadow(0 14px 18px rgba(0,0,0,.3))}
 .fcPlayerCard svg{display:block;width:100%;height:auto;overflow:visible}
+.lbFcFoil {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.lbFcFoil ~ :is(b, small) {
+  padding-inline: 2px;
+  background: var(--fc-thumb-glass);
+  border-radius: 2px;
+}
+.fcEditionPicker {
+  display: grid;
+  gap: 5px;
+  margin: 5px 4% 0;
+  text-align: left;
+  color: inherit;
+  font: 700 12px/1.3 Arial, sans-serif;
+}
+.fcEditionPicker select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #9aafad;
+  border-radius: 6px;
+  color: #17352f;
+  background: #f6f7ee;
+  font: inherit;
+  font-size: 16px;
+}
+.fcEditionPicker select:focus-visible { outline: 3px solid #4cacf0; outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .fcPlayerCard--honours .fcEditionGlint { animation: fcHonoursReveal .95s ease-out 1; }
+  @keyframes fcHonoursReveal {
+    0% { opacity: 0; transform: translateX(0); }
+    30%, 70% { opacity: .45; }
+    100% { opacity: 0; transform: translateX(1000px); }
+  }
+}
 .leaderCardWrap .fcPlayerCard{width:min(100%,360px)}
 .leaderCardPreview{position:relative;width:min(100%,360px)}
 .leaderCardDownload{position:absolute;top:0;right:0;display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%}

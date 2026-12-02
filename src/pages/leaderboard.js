@@ -1,4 +1,4 @@
-import { fcCardHtml, fcCardUpdateHtml, drawFcCard } from "../ui/fc_card.js";
+import { bindFcCardEditions, fcCardThumbnail, fcCardHtml, fcCardUpdateHtml, drawFcCard } from "../ui/fc_card.js";
 // src/pages/leaderboard.js
 import { API } from "../api/endpoints.js";
 import { toastError, toastSuccess } from "../ui/toast.js";
@@ -109,7 +109,7 @@ function renderTable(root, rows, sortMode, minimumMatches, searchQuery = "") {
     const ratingCols = `
       <td class="lb__cell lb__num lb__rating"><strong>${Number(x.matchesRated || 0) ? Number(x.avgRating || 0).toFixed(2) : "—"}</strong><small>${Number(x.matchesRated || 0)} rated</small></td>
     `;
-    const fcThumb = sortMode === "fc" && x.fcCard ? `<span class="lbFcThumb" aria-label="${esc(x.fcCard.overall)} overall ${esc(x.fcCard.position || "CM")} FC Card">${x.fcCard.photoUrl ? `<img src="${esc(x.fcCard.photoUrl)}" alt="" loading="lazy" />` : ""}<b>${Number(x.fcCard.overall || 50)}</b><small>${esc(x.fcCard.position || "CM")}</small></span>` : "";
+    const fcThumb = sortMode === "fc" && x.fcCard ? fcCardThumbnail(x.fcCard, x.playerName) : "";
     return `
       <tr class="lb__row${isEligible ? "" : " lb__row--remaining"}">
         <td class="lb__cell lb__rank">${isEligible ? `<span>${rank}</span>` : `<span aria-label="Not yet ranked">—</span>`}</td>
@@ -166,8 +166,8 @@ async function downloadFcCard(button, card, name) {
   try {
     // An untouched canvas stays transparent outside the card's SVG silhouette.
     const canvas = document.createElement("canvas");
-    canvas.width = 1200;
-    canvas.height = 1500;
+    canvas.width = 2400;
+    canvas.height = 3000;
     await drawFcCard(canvas.getContext("2d"), card, name, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
     if (!blob) throw new Error("Could not create card image");
@@ -214,7 +214,10 @@ function ensureLeaderboardAutoRefreshListeners() {
   };
 
   window.addEventListener("hashchange", () => {
-    if (isLeaderboardRouteActive()) trigger();
+    if (isLeaderboardRouteActive()) {
+      ACTIVE_LB.refreshEditions?.();
+      trigger();
+    }
   });
 
   window.addEventListener("focus", trigger);
@@ -318,13 +321,21 @@ export async function renderLeaderboardPage(root, query, tokenFromRouter) {
     const playerName = decodeURIComponent(button.dataset.player || "");
     const dialog = root.querySelector("#playerHistoryDialog");
     dialog.innerHTML = `<div class="playerSheet"><div class="h1">${esc(playerName)}</div><div class="small">Loading season history…</div></div>`;
+    const loadingSheet = dialog.firstElementChild;
     dialog.showModal();
     const [out,cardOut] = await Promise.all([API.playerHistory(seasonId, playerName),API.playerFcCard(seasonId,playerName)]);
+    if (!dialog.open || !loadingSheet.isConnected) return;
     if (!out?.ok||!cardOut?.ok) { dialog.close(); return toastError(out?.error||cardOut?.error || "Could not load player card"); }
     renderPlayerHistory(dialog, out);
     dialog.querySelector(".playerSheet__head").insertAdjacentHTML("afterend",leaderboardCardHtml(cardOut.card,playerName));
     const downloadButton = dialog.querySelector("[data-download-fc-card]");
-    downloadButton.onclick = () => downloadFcCard(downloadButton, cardOut.card, playerName);
+    const selectedCard = bindFcCardEditions(dialog, cardOut.card, playerName);
+    const select = dialog.querySelector("[data-fc-edition]");
+    select?.addEventListener("change", () => {
+      const thumb = button.closest("tr")?.querySelector(".lbFcThumb");
+      if (thumb) thumb.outerHTML = fcCardThumbnail(selectedCard(), playerName);
+    });
+    downloadButton.onclick = () => downloadFcCard(downloadButton, selectedCard(), playerName);
   });
 
   async function refreshLeaderboard(opts = {}) {
@@ -379,7 +390,9 @@ export async function renderLeaderboardPage(root, query, tokenFromRouter) {
     }
   }
 
-  ACTIVE_LB = { root, seasonId, refresh: refreshLeaderboard };
+  ACTIVE_LB = { root, seasonId, refresh: refreshLeaderboard, refreshEditions: () => {
+    if (sortMode === "fc") renderCurrentTable();
+  } };
 
   root.querySelector("#seasonSelect").onchange = () => {
     seasonId = root.querySelector("#seasonSelect").value;
