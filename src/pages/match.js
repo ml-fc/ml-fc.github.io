@@ -1321,13 +1321,17 @@ function wireNextMatchLinks(host) {
 
 function lastResultCardHtml(result) {
   if (!result) return "";
+  const title = escapeHtml(displayClubName(result.title) || "Match details");
+  const code = String(result.publicCode || "").trim();
   return `<section class="nextMatch__lastResult" aria-labelledby="lastResultTitle">
     <h2 class="nextMatch__lastLabel" id="lastResultTitle">Last result</h2>
     <div class="nextMatch__lastSummary">
-      <div class="nextMatch__lastScore"><b>${escapeHtml(displayClubName(result.title))}</b><strong>${result.score?.pending ? "Score update pending" : escapeHtml(`${result.score?.home ?? "–"} — ${result.score?.away ?? "–"}`)}</strong></div>
+      <div class="nextMatch__lastScore">
+        <b>${code ? `<a href="#/match?code=${encodeURIComponent(code)}">${title}</a>` : title}</b>
+        <strong>${result.score?.pending ? "Score update pending" : escapeHtml(`${result.score?.home ?? "–"} — ${result.score?.away ?? "–"}`)}</strong>
+      </div>
       ${latestResultEventLine(result)}
     </div>
-    <button class="btn nextMatch__lastOpen" type="button" data-next-open="${escapeHtml(result.publicCode)}" aria-label="Open ${escapeHtml(displayClubName(result.title))}">Open match</button>
   </section>`;
 }
 

@@ -1696,8 +1696,8 @@ function bindSeasonSelector(root, routeToken) {
 }
 
 function bindSeasonMgmt(root, routeToken) {
-  root.querySelector("#seasonAwards").disabled = !MEM.selectedSeasonId;
-  root.querySelector("#seasonAwards").onclick = () => openSeasonAwards(MEM.selectedSeasonId);
+  root.querySelector("#seasonAwards").disabled = !MEM.seasons.length;
+  root.querySelector("#seasonAwards").onclick = () => openSeasonAwards(MEM.seasons, MEM.selectedSeasonId);
   const listEl = root.querySelector("#seasonList");
   const nameEl = root.querySelector("#seasonName");
   const startEl = root.querySelector("#seasonStart");

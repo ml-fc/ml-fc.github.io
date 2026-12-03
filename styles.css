@@ -1694,11 +1694,14 @@ details.card[open] > summary { margin-bottom: 14px; }
 .quickResponse__no { box-shadow: inset 4px 0 #f87171; }
 .nextMatch__primary { min-width: min(100%, 190px); }
 /* The completed match is a separate card from the upcoming fixture. */
-.nextMatch__lastResult { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 18px; align-items: start; margin-top: 18px; padding: clamp(18px, 2.5vw, 26px); color: #f5f9fb; background: #0a2539; border: 1px solid #28536a; border-left: 4px solid var(--accent); border-radius: 8px; }
-.nextMatch__lastLabel { grid-column: 1 / -1; margin: 0; color: #72d7fa; font: 900 12px/1.2 ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; }
+.nextMatch__lastResult { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 18px; padding: clamp(18px, 2.5vw, 26px); color: #f5f9fb; background: #0a2539; border: 1px solid #28536a; border-left: 4px solid var(--accent); border-radius: 8px; }
+.nextMatch__lastLabel { margin: 0; color: #72d7fa; font: 900 12px/1.2 ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; }
 .nextMatch__lastSummary { display: grid; min-width: 0; gap: 5px; }
-.nextMatch__lastScore { display: flex; flex-wrap: wrap; min-width: 0; align-items: baseline; gap: 6px 10px; }
+.nextMatch__lastScore { display: flex; flex-wrap: wrap; min-width: 0; align-items: center; justify-content: space-between; gap: 6px 10px; }
 .nextMatch__lastScore b { min-width: 0; overflow-wrap: anywhere; }
+.nextMatch__lastScore a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.nextMatch__lastScore a:hover { color: #bae6fd; }
+.nextMatch__lastScore a:focus-visible { outline: 3px solid #f0c94b; outline-offset: 3px; border-radius: 4px; }
 .nextMatch__lastScore strong { flex: 0 0 auto; font-size: 19px; }
 .nextMatch__lastEvents { display: grid; gap: 6px; color: #d9e8ef; font-size: 11px; line-height: 1.35; }
 .nextMatch__contribution { display: flex; min-width: 0; align-items: center; gap: 7px; }
@@ -1713,8 +1716,6 @@ details.card[open] > summary { margin-bottom: 14px; }
 .nextMatch__potmWinner > span:last-child { display:inline-flex; align-items:center; gap:3px; }
 .nextMatch__potmWinner i { font-style:normal; }
 .playerPhoto--homePotm { width:34px; height:34px; border-width:2px; font-size:10px; box-shadow:0 0 0 2px rgba(240,201,75,.28); }
-.nextMatch__lastOpen { align-self:center; min-height:44px; padding:6px 10px; color:#fff; border-color:rgba(255,255,255,.25); background:rgba(255,255,255,.08); font-size:10px; line-height:1.15; }
-.nextMatch__lastOpen:hover { background: rgba(255,255,255,.15); }
 .nextMatch--loading { min-height: 180px; }
 .nextMatch__skeleton { width: min(520px, 86%); height: 48px; margin-top: 18px; border-radius: 4px; background: linear-gradient(90deg, rgba(255,255,255,.08), rgba(255,255,255,.18), rgba(255,255,255,.08)); background-size: 200% 100%; animation: nextMatchLoad 1.3s linear infinite; }
 .nextMatch--empty,
@@ -1876,10 +1877,7 @@ details.card[open] > summary { margin-bottom: 14px; }
   .nextMatch__actions { margin-top: 12px; }
   .quickResponse { gap: 8px; }
   .quickResponse .btn { min-width: 0; padding-inline: 8px; font-size: 12px; }
-  .nextMatch__lastResult { grid-template-columns: 1fr; gap: 12px; margin-top: 16px; }
-  .nextMatch__lastLabel { grid-column: 1 / -1; padding-top: 0; }
-  .nextMatch__lastScore { justify-content: space-between; }
-  .nextMatch__lastOpen { justify-self: start; width: auto; }
+  .nextMatch__lastResult { margin-top: 16px; }
   .nextMatch__primary { width: 100%; }
   .nextMatch--empty,
   .nextMatch--error { display: grid; }
@@ -3187,6 +3185,7 @@ body[data-weekly-theme="goats"] .nextMatch { background:linear-gradient(120deg,#
 .awardsDialog__head p{margin:0;color:#bacbd9;font-size:13px;line-height:1.5}
 .awardsClose{width:44px;height:44px;flex:none;border:1px solid #ffffff40;border-radius:50%;color:#fff;background:transparent;font-size:28px;cursor:pointer}
 .awardsDialog__body{padding:24px 28px}
+.awardsSeasonField{margin:0 0 18px}
 .awardsDeskIntro{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:22px}
 .awardsDeskIntro p{font-size:13px;color:var(--ink-2);max-width:430px;line-height:1.5}
 .awardsDeskIntro .btn{flex:none}

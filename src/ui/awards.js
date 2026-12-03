@@ -145,17 +145,36 @@ async function shareVoting(data, trigger) {
   host.querySelector('[data-copy-link]').onclick=e=>run(e.currentTarget,async()=>{await navigator.clipboard.writeText(awardUrl(data.season.seasonId));toastSuccess('Voting link copied.');});
   host.querySelector('[data-share-image]')?.addEventListener('click',e=>run(e.currentTarget,()=>navigator.share({files:[file],title:`${data.season.name} · Season awards`,text})));
 }
-export async function openSeasonAwards(seasonId) {
-  if (!seasonId) return toastError('Choose a season first.');
-  const modal = dialog('Season awards','Categories, nominees and voting');
-  const body = modal.querySelector('.awardsDialog__body');
-  body.innerHTML='<p class="small" role="status">Preparing season awards…</p>';
-  let data;
+export async function openSeasonAwards(seasons, selectedSeasonId) {
+  if (!seasons.length) return toastError('No seasons available.');
+  const modal = dialog('Season awards');
+  const panel = modal.querySelector('.awardsDialog__body');
+  panel.innerHTML = `
+    <label class="field awardsSeasonField">
+      <span class="field__label">Season</span>
+      <select class="input">
+        ${seasons.map(season => `<option value="${esc(season.seasonId)}" ${season.seasonId === selectedSeasonId ? 'selected' : ''}>${esc(season.name)}</option>`).join('')}
+      </select>
+    </label>
+    <div data-season-awards-content></div>`;
+  const select = panel.querySelector('select');
+  const content = panel.querySelector('[data-season-awards-content]');
+  const loadSeason = () => {
+    const body = document.createElement('div');
+    content.replaceChildren(body);
+    return loadSeasonAwards(modal, body, select.value);
+  };
+  select.onchange = loadSeason;
+  await loadSeason();
+}
+
+async function loadSeasonAwards(modal, body, seasonId) {
+  const isActive = () => modal.open && body.isConnected;
   const refresh = async () => {
+    if (!isActive()) return;
     const [ballot,leaders]=await Promise.all([API.seasonAwards(seasonId,true),API.leaderboardSeason(seasonId).catch(()=>null)]);
-    data=check(ballot);
-    if(!modal.open)return;
-    modal.querySelector('.awardsDialog__head p').textContent=data.season.name;
+    if (!isActive()) return;
+    const data = check(ballot);
     const publishedAt = data.season.statAwardsPublishedAt;
     const statStatus = publishedAt ? 'Statistical awards are published to players.'
       : data.canPublishStatAwards ? 'Publish these results to reveal the winners and unlock their next-season card editions.'
@@ -177,7 +196,7 @@ export async function openSeasonAwards(seasonId) {
       toastSuccess(visible ? 'Awards shortcut enabled on home.' : 'Awards shortcut hidden from home.');
     });
     body.querySelector('[data-publish-stat-awards]')?.addEventListener('click', e => run(e.currentTarget, async () => {
-      if (!confirm('Publish statistical awards? Players will see the winners and their next-season card editions.')) return;
+      if (!confirm(`Publish statistical awards for ${data.season.name}? Players will see the winners and their next-season card editions.`)) return;
       check(await API.publishStatAwards(seasonId));
       toastSuccess('Statistical awards published to players.');
       await refresh();
@@ -187,14 +206,14 @@ export async function openSeasonAwards(seasonId) {
       const trigger=e.currentTarget;
       run(trigger,async()=>{
         const fresh=check(await API.seasonAwards(seasonId,true));
-        if(modal.open)await shareWinners(null,fresh.season,trigger,fresh.awards);
+        if(isActive())await shareWinners(null,fresh.season,trigger,fresh.awards);
       });
     };
     body.querySelector('[data-share-voting]')?.addEventListener('click',e=>{
       const button=e.currentTarget;
       run(button,async()=>{
         const fresh=check(await API.seasonAwards(seasonId,true));
-        if(modal.open)await shareVoting(fresh,button);
+        if(isActive())await shareVoting(fresh,button);
       });
     });
     body.querySelector('[data-refresh]').onclick=e=>run(e.currentTarget,refresh);
@@ -205,7 +224,7 @@ export async function openSeasonAwards(seasonId) {
       card.querySelector('[data-share]')?.addEventListener('click',e=>run(e.currentTarget,async()=>{
         const fresh=check(await API.seasonAwards(seasonId,true)).awards.find(x=>x.awardId===a.awardId);
         if(!fresh)throw new Error('This award was removed. Refresh awards to continue.');
-        if(modal.open)await shareParticipation(fresh,data.season.name);
+        if(isActive())await shareParticipation(fresh,data.season.name);
       }));
       card.querySelector('[data-share-winners]')?.addEventListener('click',e=>{
         const trigger=e.currentTarget;
@@ -213,27 +232,37 @@ export async function openSeasonAwards(seasonId) {
           const fresh=check(await API.seasonAwards(seasonId,true));
           const award=fresh.awards.find(x=>x.awardId===a.awardId);
           if(!award)throw new Error('This award was removed. Refresh awards to continue.');
-          if(modal.open)await shareWinners(award,fresh.season,trigger);
+          if(isActive())await shareWinners(award,fresh.season,trigger);
         });
       });
       card.querySelector('[data-participation]')?.addEventListener('click',e=>run(e.currentTarget,async()=>{
         const fresh=check(await API.seasonAwards(seasonId,true)).awards.find(x=>x.awardId===a.awardId);
         if(!fresh)throw new Error('This award was removed. Refresh awards to continue.');
-        if(modal.open)showParticipation(fresh,data.season.name);
+        if(isActive())showParticipation(fresh,data.season.name);
       }));
       for(const button of card.querySelectorAll('[data-command]'))button.onclick=()=>run(button,async()=>{
         const command=button.dataset.command;
         if(command==='delete' && !confirm(a.status==='OPEN' ? `Remove ${a.name}? Voting for this award will stop and it will disappear from the ballot. Its ${Number(a.totalVotes) || 0} existing votes will be retained. Other awards are unchanged.` : `Remove ${a.name}?`))return;
         if(command==='close' && !confirm(`Close ${a.name} voting? Results will stay private until you publish them.`))return;
-        if(command==='publish' && !confirm(`Publish ${a.name} results? Players will be able to see the winners and vote totals.`))return;
+        if(command==='publish' && !confirm(`Publish ${a.name} results for ${data.season.name}? Players will be able to see the winners and vote totals.`))return;
         check(await API.awardCommand(a.awardId,command==='remind'?'notify':command,{revision:a.revision,pendingOnly:command==='remind',round:crypto.randomUUID()}));
         toastSuccess(command==='notify'||command==='remind'?'Voting notifications sent.':command==='open'?'Voting opened. Share the link or notify players.':command==='delete'?'Award removed.':command==='publish'?'Results published to players.':'Voting closed. Results are private until you publish.');
         await refresh();
       });
     }
   };
-  try { check(await API.awardsSeed(seasonId));await refresh(); }
-  catch(e) {body.innerHTML=`<div class="emptyState"><b>Awards could not load</b><span>${esc(e.message)}</span><button class="btn" data-retry type="button">Try again</button></div>`;body.querySelector('[data-retry]').onclick=()=>{modal.close();openSeasonAwards(seasonId);};}
+  const load = async () => {
+    body.innerHTML = '<p class="small" role="status">Preparing season awards…</p>';
+    try {
+      check(await API.awardsSeed(seasonId));
+      await refresh();
+    } catch (error) {
+      if (!isActive()) return;
+      body.innerHTML = `<div class="emptyState"><b>Awards could not load</b><span>${esc(error.message)}</span><button class="btn" data-retry type="button">Try again</button></div>`;
+      body.querySelector('[data-retry]').onclick = load;
+    }
+  };
+  await load();
 }
 async function shareWinners(award,season,trigger,allAwards=null) {
   const overview=allAwards!==null;

@@ -8,19 +8,23 @@ async (page) => {
     const errors=[],calls=[];
     page.on('pageerror',e=>errors.push(e.message));
     const season={seasonId:'fixture-publication',name:'Awards season',status:'CLOSED',startDate:'2020-01-01',endDate:'2020-12-31'};
+    const current={seasonId:'fixture-current',name:'Current season',status:'OPEN',startDate:'2099-01-01',endDate:'2099-12-31'};
+    const profile={name:'Alice',isAdmin:0,photoUrl:'/assets/icons/icon-192.png',phone:'0400000000',email:'fixture@example.test',emailVerifiedAt:'2026-01-01'};
     const statAwards=[{name:'Golden Boot',metric:'goals',value:9,winners:['Carol']}];
     const players=['Admin','Alice','Bob','Carol'];
     const make=(id,status)=>({awardId:id,seasonId:season.seasonId,name:`${id} award`,kind:'CUSTOM',status,publishedAt:'',revision:1,deadline:'2099-12-20T08:00:00.000Z',nominees:players.map(playerName=>({playerName})),totalVotes:3,totalEligible:4,voted:['Admin','Alice','Carol'],pending:['Bob'],canVote:status==='OPEN',myVote:'Bob'});
     const results=[{playerName:'Bob',votes:2},{playerName:'Carol',votes:1},{playerName:'Admin',votes:0},{playerName:'Alice',votes:0}];
     const awards=[make('Live','OPEN'),{...make('Expired','CLOSED'),deadline:'2020-12-20T08:00:00.000Z',winners:['Bob'],results},{...make('Published','CLOSED'),publishedAt:'2020-12-31T23:00:00.000Z',winners:['Bob'],results}];
+    const currentAward={...make('Current','OPEN'),seasonId:current.seasonId};
     let failPublish=false,leakLegacyResults=false,publishGate=null,releasePublish;
+    let failPastLoad=false,currentLoadGate=null,releaseCurrentLoad;
     await page.route('https://mlfc-api.manorlakes-football.workers.dev/**',async route=>{
       const req=route.request();
       const params=req.method()==='POST'?new URLSearchParams(req.postData()):new URL(req.url()).searchParams;
       const action=params.get('action');calls.push({action,payload:Object.fromEntries(params)});
       let data={ok:true};
-      if(action==='me')data={ok:true,user:{name:'Alice',isAdmin:0,photoUrl:'/assets/icons/icon-192.png',phone:'0400000000',email:'fixture@example.test',emailVerifiedAt:'2026-01-01'}};
-      if(action==='seasons')data={ok:true,seasons:[season],currentSeasonId:season.seasonId};
+      if(action==='me')data={ok:true,user:profile};
+      if(action==='seasons')data={ok:true,seasons:[current,season],currentSeasonId:current.seasonId};
       if(action==='leaderboard_season')data={ok:true,rows:[]};
       if(action==='notifications')data={ok:true,notifications:[],unreadCount:0};
       if(action==='public_open_matches'||action==='public_past_matches')data={ok:true,matches:[],total:0,hasMore:false};
@@ -28,7 +32,16 @@ async (page) => {
       if(action==='my_next_match')data={ok:true,match:null};
       if(action==='season_honours')data={ok:true,current:{seasonId:season.seasonId,name:season.name,ended:true,deadline:'2020-12-31T13:00:00.000Z'},seasons:[{...season,matchCount:1,playerCount:4,goals:0,awards:statAwards,rows:[],ballots:awards.filter(a=>a.status==='CLOSED')}],hasMore:false};
       if(action==='season_awards'||action==='admin_season_awards')data={ok:true,season,players,awards:awards.map(a=>action==='admin_season_awards'?a:Object.fromEntries(Object.entries(a).filter(([key])=>!['voted','pending'].includes(key) && (leakLegacyResults || a.publishedAt || !['winners','results'].includes(key)))))};
-      if(action==='admin_season_awards') Object.assign(data,{statAwards,canPublishStatAwards:!season.statAwardsPublishedAt});
+      if(action==='admin_season_awards'){
+        if(params.get('seasonId')===current.seasonId){
+          if(currentLoadGate)await currentLoadGate;
+          data={ok:true,season:current,players,awards:[currentAward],canPublishStatAwards:false};
+        } else if(failPastLoad) {
+          data={ok:false,error:'Fixture past season unavailable'};
+        } else {
+          Object.assign(data,{statAwards,canPublishStatAwards:!season.statAwardsPublishedAt});
+        }
+      }
       if(action==='season_awards' && (leakLegacyResults || season.statAwardsPublishedAt)) data.statAwards=statAwards;
       if(action==='admin_stat_awards_publish'){
         season.statAwardsPublishedAt='2026-12-02T01:00:00.000Z';
@@ -42,11 +55,11 @@ async (page) => {
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});
     });
     await page.goto('http://127.0.0.1:4173/manifest.json');
-    await page.evaluate(()=>{
+    await page.evaluate(user=>{
       localStorage.clear();sessionStorage.clear();
       localStorage.setItem('mlfc_token_v1','fixture-only');
-      localStorage.setItem('mlfc_user_v1',JSON.stringify({name:'Alice',isAdmin:0,photoUrl:'/assets/icons/icon-192.png',phone:'0400000000',email:'fixture@example.test',emailVerifiedAt:'2026-01-01'}));
-    });
+      localStorage.setItem('mlfc_user_v1',JSON.stringify(user));
+    },profile);
     await page.goto(`http://127.0.0.1:4173/#/awards?seasonId=${season.seasonId}`);
     const expired=page.locator('.awardBallots [data-id="Expired"]');
     await expired.locator(':scope > summary').click();
@@ -67,16 +80,49 @@ async (page) => {
     await published.locator('.awardResults summary').click();
     assert((await published.locator('.awardResults').innerText()).includes('2 votes'),'Published vote breakdown visible');
 
-    await page.evaluate(async seasonId=>{
-      const {openSeasonAwards}=await import('/src/ui/awards.js');await openSeasonAwards(seasonId);
-    },season.seasonId);
+    profile.isAdmin=1;
+    await page.evaluate(user=>{
+      localStorage.setItem('mlfc_user_v1',JSON.stringify(user));
+      location.hash='#/admin?view=seasons';
+    },profile);
+    await page.locator('#seasonAwards').click();
     const console=page.getByRole('dialog',{name:'Season awards',exact:true});
+    const seasonPicker=console.getByRole('combobox',{name:'Season',exact:true});
     const publishStats=console.getByRole('button',{name:'Publish statistical awards',exact:true});
+    const currentCard=console.locator('[data-award="Current"]');
+    await currentCard.waitFor();
+    assert(await seasonPicker.inputValue()===current.seasonId,'The awards dialog starts on the Club Desk season');
+    assert(await publishStats.count()===0,'Current season cannot publish statistical awards');
+    failPastLoad=true;
+    await seasonPicker.selectOption(season.seasonId);
+    await console.getByText('Fixture past season unavailable',{exact:true}).waitFor();
+    assert(await currentCard.count()===0,'A failed season switch clears the previous season’s award actions');
+    assert(await seasonPicker.inputValue()===season.seasonId,'The picker retains the failed selection for retry');
+    failPastLoad=false;
+    await console.getByRole('button',{name:'Try again',exact:true}).click();
+    await publishStats.waitFor();
+
+    currentLoadGate=new Promise(resolve=>{releaseCurrentLoad=resolve;});
+    const currentRequest=url=>url.searchParams.get('action')==='admin_season_awards' && url.searchParams.get('seasonId')===current.seasonId;
+    const loadingCurrent=page.waitForRequest(req=>currentRequest(new URL(req.url())));
+    await seasonPicker.selectOption(current.seasonId);
+    await loadingCurrent;
+    assert(await publishStats.count()===0,'Past season’s publication action is removed while switching');
+    await seasonPicker.selectOption(season.seasonId);
+    await publishStats.waitFor();
+    const currentResponse=page.waitForResponse(res=>currentRequest(new URL(res.url())));
+    releaseCurrentLoad();currentLoadGate=null;
+    await (await currentResponse).finished();
+    assert(await seasonPicker.inputValue()===season.seasonId && await currentCard.count()===0,'An older response cannot replace the selected season');
+    assert(await page.locator('#seasonSelect').inputValue()===current.seasonId,'Switching awards leaves the Club Desk season selected');
     assert(await console.getByRole('heading',{name:'Statistical awards preview',exact:true}).isVisible(),'Admin sees a preview before statistical publication');
     page.once('dialog',dialog=>dialog.dismiss());
     await publishStats.click();
     assert(!calls.some(c=>c.action==='admin_stat_awards_publish'),'Cancelling statistical publication makes no write');
-    page.once('dialog',dialog=>dialog.accept());
+    page.once('dialog',async dialog=>{
+      assert(dialog.message().includes(season.name),'Statistical publication confirmation identifies the season');
+      await dialog.accept();
+    });
     await publishStats.click();
     await console.getByRole('heading',{name:'Published statistical awards',exact:true}).waitFor();
     assert(await publishStats.count()===0,'Statistical publication action is replaced by published results');
@@ -122,13 +168,18 @@ async (page) => {
     assert(await live.locator('[data-command="publish"]').count()===0,'Successful publication removes action');
     assert(calls.filter(c=>c.action==='admin_award_publish').length===2,'One failed request and one successful retry');
     assert(calls.filter(c=>c.action==='admin_award_publish').every(c=>c.payload.revision==='2'),'Publication sends the reviewed revision');
+    assert(calls.filter(c=>c.action==='admin_award_publish').every(c=>c.payload.awardId==='Live'),'Ballot publication targets the chosen season’s award');
     for(const width of [320,390,768,1280]){
       await page.setViewportSize({width,height:844});
       assert(await console.evaluate(el=>el.scrollWidth<=el.clientWidth),`Admin console fits ${width}px`);
     }
     await page.setViewportSize({width:390,height:844});
     await console.getByRole('button',{name:'Close dialog',exact:true}).click();
-    await page.getByRole('button',{name:'Refresh awards and leaders'}).click();
+    profile.isAdmin=0;
+    await page.evaluate(({user,seasonId})=>{
+      localStorage.setItem('mlfc_user_v1',JSON.stringify(user));
+      location.hash=`#/awards?seasonId=${seasonId}`;
+    },{user:profile,seasonId:season.seasonId});
     await page.getByText('Statistical award winners',{exact:false}).waitFor();
     const released=page.locator('.awardBallots [data-id="Live"]');
     await released.locator('.awardState').filter({hasText:'Published'}).waitFor();
@@ -146,6 +197,6 @@ async (page) => {
     assert(await page.locator('.seasonCountdown__awards').count()===0,'Home hides the shortcut when the legacy response omits the visibility setting');
     assert(calls.filter(c=>c.action==='season_honours').every(c=>c.payload.scope==='current'),'Home requests only current season metadata');
     assert(errors.length===0,`No runtime errors: ${errors.join('; ')}`);
-    return {result:'passed',checks:'private admin winner and full vote totals; player awards privacy; home omits honours; close/publish separation; cancellation, errors and retry; double-submit guard; revision payload; independent categories; 320–1280px layouts'};
+    return {result:'passed',checks:'season selection, errors and stale requests; publication for a finished season; private admin winner and full vote totals; player awards privacy; home omits honours; close/publish separation; cancellation and retry; double-submit guard; revision payload; independent categories; 320–1280px layouts'};
   } finally {await context.close();}
 }
