@@ -1,6 +1,6 @@
-# Manor Lakes FC PWA
+# Manor Lakes SC PWA
 
-Dependency-free static progressive web app for Manor Lakes Football Club, hosted by GitHub Pages at [ml-fc.github.io](https://ml-fc.github.io/). The application talks to the production Cloudflare Worker configured in `src/config.js`.
+Dependency-free static progressive web app for Manor Lakes Soccer Club, hosted by GitHub Pages at [ml-fc.github.io](https://ml-fc.github.io/). The application talks to the production Cloudflare Worker configured in `src/config.js`.
 
 ## Run directly in a browser
 
@@ -42,7 +42,7 @@ For every frontend release:
 3. Add any new offline-critical file to `STATIC_ASSETS` in `service-worker.js`.
 4. Run syntax, browser, XSS, and offline checks.
 
-The current release is `2026-11-19.100`. The home screen shows the next fixture and last result in separate bordered cards with clear spacing and headings.
+The current release is `2026-12-03.119`. The home screen shows the next fixture and last result in separate bordered cards with clear spacing and headings.
 
 ## Deployment
 

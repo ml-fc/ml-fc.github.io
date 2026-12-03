@@ -15,7 +15,7 @@ async (page) => {
   ];
   const matches = [
     {matchId:'active', publicCode:'FIXTURE-ACTIVE', title:'Friday night football', date:'2026-01-15', time:'19:00', type:'INTERNAL', status:'OPEN', ratingsLocked:'FALSE', scoreHome:2, scoreAway:1},
-    {matchId:'upcoming', publicCode:'FIXTURE-UPCOMING', title:'Manor Lakes summer friendly', date:'2099-01-20', time:'19:00', type:'OPPONENT', status:'OPEN', ratingsLocked:'FALSE'},
+    {matchId:'upcoming', publicCode:'FIXTURE-UPCOMING', title:'Manor Lakes Football Club summer friendly', teamHomeName:'MLFC', date:'2099-01-20', time:'19:00', type:'OPPONENT', status:'OPEN', ratingsLocked:'FALSE'},
     ...Array.from({length:15}, (_,i) => ({matchId:`past-${i}`, publicCode:`FIXTURE-PAST-${i}`, title:i===0 ? 'Summer cup final with a long match title that wraps comfortably on phones' : `Summer round ${i+1}`, date:`2025-08-${String(28-i).padStart(2,'0')}`, time:'19:00', type:'INTERNAL', status:i===1?'CLOSED':'COMPLETED', ratingsLocked:i===1?'FALSE':'TRUE', scoreHome:3, scoreAway:2, potmOpenedAt:'2025-08-01', potmVoteCount:4}))
   ];
   let failCreate = true;
@@ -64,6 +64,7 @@ async (page) => {
   const desk = page.locator('[data-route="#/admin"]');
   await desk.locator('.adminMatchRow').first().waitFor();
   assert(await desk.locator('.adminPrimaryNav a[aria-current]').innerText()==='Matches','Plain admin defaults to Matches');
+  await desk.getByText('Manor Lakes Soccer Club summer friendly',{exact:true}).waitFor();
   assert(!await desk.locator('#seasonMgmt').isVisible(),'Settings hidden above list');
   assert(!calls.some(c=>c.action==='admin_users'||c.action==='admin_theme_settings'),'Occasional tools load lazily');
   const listCalls = () => calls.filter(c=>c.action==='admin_list_matches').length;
@@ -102,6 +103,7 @@ async (page) => {
   await desk.locator('#type').selectOption('OPPONENT');
   assert(await desk.locator('#availabilityLimit').inputValue()==='11','Opponent limit retained');
   assert(await desk.locator('#teamHomeName').isDisabled(),'Opponent team-name rule retained');
+  assert(await desk.locator('#teamHomeName').inputValue()==='MLSC','Opponent matches default to the new club name');
   await desk.locator('#type').selectOption('INTERNAL');
   await desk.locator('#title').fill('My saved match draft');
   await desk.locator('#teamHomeName').fill('Custom home');

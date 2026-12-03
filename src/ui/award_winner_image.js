@@ -39,7 +39,7 @@ async function poster(award,season,entries,page,totalPages,overview) {
   c.font='30px Arial';
   const seasonLines=lines(c,season.name,1656);
   const header=206+title.length*86+seasonLines.length*40;
-  // Keep large ties readable with at most twelve full FC cards per image.
+  // Keep large ties readable with at most twelve full player cards per image.
   c.font='bold 30px Arial';
   const extraNameHeight=Math.max(0,...entries.map(entry=>lines(c,entry.playerName,468).length-2))*36;
   c.font='bold 32px Arial';
@@ -56,7 +56,7 @@ async function poster(award,season,entries,page,totalPages,overview) {
     const crest=new Image();crest.src='./assets/icons/icon-192.png';await crest.decode();
     c.drawImage(crest,72,48,88,88);
   } catch { /* Club name below remains visible if the crest is unavailable. */ }
-  c.fillStyle='#fff6de';c.font='bold 28px Arial';c.fillText('MANOR LAKES FC',184,86);
+  c.fillStyle='#fff6de';c.font='bold 28px Arial';c.fillText('MANOR LAKES SC',184,86);
   c.fillStyle='#e3bc66';c.font='bold 23px Arial';c.fillText('SEASON AWARDS · THE PODIUM',184,126);
   c.fillStyle='#fff6de';c.font='72px Impact, "Arial Narrow", sans-serif';
   title.forEach((line,i)=>c.fillText(line,72,218+i*86));
@@ -94,7 +94,7 @@ async function poster(award,season,entries,page,totalPages,overview) {
   if(totalPages>1){c.textAlign='right';c.fillText(`${page} / ${totalPages}`,1728,bottom+22);c.textAlign='left';}
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
   if(!blob)throw new Error('Could not create the winner image. Try again.');
-  return new File([blob],`mlfc-${overview?'all-':''}award-winners${totalPages>1?`-${page}`:''}.png`,{type:'image/png'});
+  return new File([blob],`mlsc-${overview?'all-':''}award-winners${totalPages>1?`-${page}`:''}.png`,{type:'image/png'});
 }
 
 export async function createWinnerImages(award,season,entries,{overview=false}={}) {

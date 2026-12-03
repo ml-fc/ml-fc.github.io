@@ -74,6 +74,7 @@ async (page) => {
     // Both team editor variants must call full setup, not captain-only save.
     for (const type of ['INTERNAL','OPPONENT']) {
       match.type=type;
+      match.teamHomeName=type==='INTERNAL'?'Blue':'MLFC';
       teams=type==='INTERNAL' ? [{playerName:'Admin',team:'BLUE',positionX:50,positionY:94},{playerName:'Fixture Player',team:'ORANGE',positionX:50,positionY:94}] : [{playerName:'Admin',team:'MLFC',positionX:50,positionY:94},{playerName:'Fixture Player',team:'MLFC',positionX:50,positionY:8}];
       await page.evaluate(()=>{for(const key of Object.keys(localStorage)) if(key.includes('cache') || key.includes('draft'))localStorage.removeItem(key);});
       await page.goto(`http://127.0.0.1:4173/?type=${type}#/admin?view=manage&code=RATED-FIXTURE&prev=open`);
@@ -89,6 +90,9 @@ async (page) => {
       await field.locator('dialog[open]').waitFor();
       assert(!await field.locator('.fieldRoster__tag[data-name="Late Player"]').isDisabled(),'Late player can be assigned during ratings');
       await field.locator('.fieldRoster__tag[data-name="Late Player"]').click();
+      if (type==='OPPONENT') {
+        assert(await field.locator('[data-assign="MLFC"]').innerText()==='MLSC','Opponent field uses the new label with the existing squad key');
+      }
       await field.locator(`[data-assign="${type==='INTERNAL'?'BLUE':'MLFC'}"]`).click();
       const autoPositions = field.getByRole('button',{name:'Auto positions'});
       const lateMarker = field.locator('.sharedPitch [data-name="Late Player"]');

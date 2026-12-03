@@ -1,3 +1,4 @@
+import { displayClubName } from "../club.js";
 import { returnTo, backIcon } from '../ui/navigation.js';
 import { FIELD_POSITIONS, mountTeamField, positionMap, positionRows, fieldPositionCode } from "../ui/team_field.js";
 // src/pages/captain.js
@@ -178,12 +179,12 @@ async function captainTeamImageFile(match, when, team, positions) {
   context.fillRect(0, 0, canvas.width, 18);
   context.fillStyle = "#fff";
   context.font = "900 34px Arial";
-  context.fillText("MANOR LAKES FC · TEAM SHEET", 60, 76);
+  context.fillText("MANOR LAKES SC · TEAM SHEET", 60, 76);
   context.font = "900 52px Arial";
-  context.fillText(String(team.label || "MLFC").toUpperCase(), 60, 145);
+  context.fillText(String(team.label || "MLSC").toUpperCase(), 60, 145);
   context.fillStyle = "#b8ced9";
   context.font = "700 25px Arial";
-  context.fillText(String(match.title || "Match"), 60, 190);
+  context.fillText(displayClubName(match.title || "Match"), 60, 190);
   context.fillText(when, 60, 228);
   if (weeklyTheme) {
     context.fillStyle = weeklyTheme.accent;
@@ -281,9 +282,9 @@ async function captainTeamImageFile(match, when, team, positions) {
   context.textAlign = "left";
   context.fillStyle = "#b8ced9";
   context.font = "700 20px Arial";
-  context.fillText(`${team.players.length} players · Generated from MLFC`, 60, 1320);
+  context.fillText(`${team.players.length} players · Generated from MLSC`, 60, 1320);
   const blob = await canvasBlob(canvas);
-  return blob ? new File([blob], `mlfc-${team.team.toLowerCase()}-team-${match.publicCode}.png`, { type: "image/png" }) : null;
+  return blob ? new File([blob], `mlsc-${team.team === "MLFC" ? "mlsc" : team.team.toLowerCase()}-team-${match.publicCode}.png`, { type: "image/png" }) : null;
 }
 
 // Some API calls accept a "scope" so the backend can validate permissions.
@@ -337,9 +338,11 @@ export async function renderCaptainPage(root, query, token, navigation = {}) {
   const m = data.match;
   let ratingsVersion = String(data.ratingsVersion || "");
   const type = safeUpper(m.type);
-  const homeTeamName = escapeHtml(type === "INTERNAL" ? String(m.teamHomeName || "Blue") : "MLFC");
-  const awayTeamName = escapeHtml(type === "INTERNAL" ? String(m.teamAwayName || "Orange") : "Opponent");
-  const visibleTeamName = (team) => safeUpper(team) === "BLUE" ? homeTeamName : safeUpper(team) === "ORANGE" ? awayTeamName : team;
+  const homeTeamLabel = type === "INTERNAL" ? displayClubName(m.teamHomeName || "Blue") : "MLSC";
+  const homeTeamName = escapeHtml(homeTeamLabel);
+  const awayTeamLabel = type === "INTERNAL" ? displayClubName(m.teamAwayName || "Orange") : "Opponent";
+  const awayTeamName = escapeHtml(awayTeamLabel);
+  const visibleTeamName = (team) => ["BLUE", "MLFC"].includes(safeUpper(team)) ? homeTeamName : safeUpper(team) === "ORANGE" ? awayTeamName : team;
   const status = safeUpper(m.status);
   const locked = String(m.ratingsLocked || "").toUpperCase() === "TRUE" || Number(m.ratingsLocked) === 1;
   const when = formatHumanDateTime(m.date, m.time);
@@ -349,7 +352,7 @@ export async function renderCaptainPage(root, query, token, navigation = {}) {
   if (locked || status === "COMPLETED") {
     root.innerHTML = `
       <div class="card">
-        <div class="h1">${escapeHtml(m.title)}</div>
+        <div class="h1">${escapeHtml(displayClubName(m.title))}</div>
         <div class="small">${escapeHtml(when)} • ${escapeHtml(m.type)}</div>
         <div class="small" style="margin-top:10px">Ratings are locked.</div>
       </div>
@@ -360,7 +363,7 @@ export async function renderCaptainPage(root, query, token, navigation = {}) {
   if (status !== "OPEN") {
     root.innerHTML = `
       <div class="card">
-        <div class="h1">${escapeHtml(m.title)}</div>
+        <div class="h1">${escapeHtml(displayClubName(m.title))}</div>
         <div class="small">${escapeHtml(when)} • ${escapeHtml(m.type)}</div>
         <div class="small" style="margin-top:10px">This match is not open for scoring or ratings.</div>
       </div>
@@ -613,7 +616,7 @@ export async function renderCaptainPage(root, query, token, navigation = {}) {
     </style>
 
     <div class="card captainCommand">
-      <div class="captainHeading"><div class="h1">${escapeHtml(m.title)}</div>${adminMode ? "" : `<button class="captainInfoButton" id="openCaptainGuide" type="button" aria-label="How captain ratings and boosts work" aria-haspopup="dialog">i</button>`}</div>
+      <div class="captainHeading"><div class="h1">${escapeHtml(displayClubName(m.title))}</div>${adminMode ? "" : `<button class="captainInfoButton" id="openCaptainGuide" type="button" aria-label="How captain ratings and boosts work" aria-haspopup="dialog">i</button>`}</div>
       <div class="row captainCommand__context">
         <span class="badge">${escapeHtml(m.type)}</span>
         <span class="badge">${escapeHtml(m.status)}</span>
@@ -627,14 +630,14 @@ export async function renderCaptainPage(root, query, token, navigation = {}) {
       <button class="btn primary captainWizardLauncher${!adminMode && hasStarted && !initialDutyStatus.complete ? " isDue" : ""}" id="openRatingWizard" type="button" aria-haspopup="dialog"><span>Open rating wizard</span><small id="ratingWizardProgress">${initialDutyStatus.completed}/${initialDutyStatus.required} rated</small></button>
     </div>
 
-    ${adminMode ? "" : `<dialog class="captainGuide" id="captainGuide" aria-labelledby="captainGuideTitle"><div class="captainGuide__sheet"><div class="captainGuide__head"><div><div class="small stepEyebrow">Captain match duty</div><div class="h1" id="captainGuideTitle">Rate the opposition</div></div><div class="captainGuide__mark" aria-hidden="true">C</div></div><ol class="captainGuide__list"><li><div><b>Save as you go</b><br><span class="small">You can submit some players now and return later for the rest. Use 1–10 in 0.5 steps.</span></div></li><li><div><b>Record goals and assists</b><br><span class="small">When all players are entered, their goals must add up to the opponent score.</span></div></li><li><div><b>Use Boost with care</b><br><span class="small">Boost one FC Card attribute from PAC, SHO, PAS, DRI, DEF or PHY. Choose −3× to +3×, or leave it as None.</span></div></li></ol><p class="captainGuide__note"><b>Finish before your next availability response.</b> Red players are pending; yellow players have details entered but still need a valid rating. An admin can complete any remaining players.</p><button class="btn primary" id="closeCaptainGuide" type="button" style="width:100%;margin-top:16px">Got it</button></div></dialog>`}
+    ${adminMode ? "" : `<dialog class="captainGuide" id="captainGuide" aria-labelledby="captainGuideTitle"><div class="captainGuide__sheet"><div class="captainGuide__head"><div><div class="small stepEyebrow">Captain match duty</div><div class="h1" id="captainGuideTitle">Rate the opposition</div></div><div class="captainGuide__mark" aria-hidden="true">C</div></div><ol class="captainGuide__list"><li><div><b>Save as you go</b><br><span class="small">You can submit some players now and return later for the rest. Use 1–10 in 0.5 steps.</span></div></li><li><div><b>Record goals and assists</b><br><span class="small">When all players are entered, their goals must add up to the opponent score.</span></div></li><li><div><b>Use Boost with care</b><br><span class="small">Boost one player card attribute from PAC, SHO, PAS, DRI, DEF or PHY. Choose −3× to +3×, or leave it as None.</span></div></li></ol><p class="captainGuide__note"><b>Finish before your next availability response.</b> Red players are pending; yellow players have details entered but still need a valid rating. An admin can complete any remaining players.</p><button class="btn primary" id="closeCaptainGuide" type="button" style="width:100%;margin-top:16px">Got it</button></div></dialog>`}
 
     <div class="card"><div class="h1">Team positions</div><div class="small inlineNote">Update your own team on the half-field at any time before the match is completed and locked, including while entering ratings.</div><div id="captainField"></div>${adminMode ? "" : `<div class="field" style="margin-top:12px"><label class="field__label" for="captainShareMessage">Captain’s message (optional)</label><textarea id="captainShareMessage" class="input" rows="3" maxlength="500" placeholder="Add a message for the team…"></textarea></div>`}<div class="row" style="gap:10px; flex-wrap:wrap"><button class="btn primary" id="saveField">Save positions</button>${adminMode ? "" : `<button class="btn whatsappBtn" id="shareCaptainTeam" type="button">Share my team PNG</button>`}</div></div>
     <dialog class="captainWizard" id="captainRatingWizard" aria-labelledby="captainWizardTitle"><div class="captainWizard__sheet"><header class="captainWizard__head"><div><div class="small stepEyebrow">${adminMode ? "Admin match update" : "Captain match duty"}</div><div class="h1" id="captainWizardTitle">Complete match ratings</div></div><button class="captainWizard__close" id="closeRatingWizard" type="button" aria-label="Close rating wizard">×</button></header><div class="matchSteps captainWizard__steps" aria-label="Rating wizard progress">${stepButtonsHtml}</div><div class="captainWizard__body">
     <div class="card" id="stepScore">
       <div class="small stepEyebrow">Step 1 of 3</div><div class="h1">Update score</div>
       <div class="small">
-        ${type === "INTERNAL" ? `Enter ${homeTeamName} vs ${awayTeamName} score.` : "Enter MLFC vs Opponent score."} ${hint}
+        ${type === "INTERNAL" ? `Enter ${homeTeamName} vs ${awayTeamName} score.` : "Enter MLSC vs Opponent score."} ${hint}
       </div>
       ${hasStarted ? "" : `<div class="small inlineNote">Score entry unlocks at kick-off: ${escapeHtml(when)}.</div>`}
 
@@ -654,7 +657,7 @@ export async function renderCaptainPage(root, query, token, navigation = {}) {
           </div>
         ` : `
           <div class="row" style="margin-top:10px">
-            <div class="field" style="flex:1"><label class="field__label" for="scoreA">${type === "INTERNAL" ? homeTeamName : "MLFC"} score</label><input id="scoreA" class="input" type="number" min="0" inputmode="numeric" /></div>
+            <div class="field" style="flex:1"><label class="field__label" for="scoreA">${homeTeamName} score</label><input id="scoreA" class="input" type="number" min="0" inputmode="numeric" /></div>
             <div class="field" style="flex:1"><label class="field__label" for="scoreB">${type === "INTERNAL" ? awayTeamName : "Opponent"} score</label><input id="scoreB" class="input" type="number" min="0" inputmode="numeric" /></div>
           </div>
         `
@@ -674,13 +677,13 @@ export async function renderCaptainPage(root, query, token, navigation = {}) {
           ? "Ratings use the teams saved for this match."
           : "No saved teams found. Go back to match management, assign players to both teams, and save setup before rating.")
         : type === "OPPONENT"
-          ? "This is the saved MLFC team sheet. Ask an admin to change the selected squad."
+          ? "This is the saved MLSC team sheet. Ask an admin to change the selected squad."
           : "Roster starts from confirmed YES availability. Add more players if someone joins late."}</div>
 
       <details class="card" style="margin-top:10px" open>
         <summary style="font-weight:950">Teams and availability (${postedPlayers.length} responses)</summary>
         <div class="captainAvailability">
-          <section class="captainAvailability__group captainAvailability__group--blue"><h3>${type === "INTERNAL" ? homeTeamName : "MLFC"} team</h3><div data-team-availability="${type === "INTERNAL" ? "BLUE" : "MLFC"}">${teamAvailabilityList(type === "INTERNAL" ? "BLUE" : "MLFC")}</div></section>
+          <section class="captainAvailability__group captainAvailability__group--blue"><h3>${homeTeamName} team</h3><div data-team-availability="${type === "INTERNAL" ? "BLUE" : "MLFC"}">${teamAvailabilityList(type === "INTERNAL" ? "BLUE" : "MLFC")}</div></section>
           ${type === "INTERNAL" ? `<section class="captainAvailability__group captainAvailability__group--orange"><h3>${awayTeamName} team</h3><div data-team-availability="ORANGE">${teamAvailabilityList("ORANGE")}</div></section>` : ""}
           <section class="captainAvailability__group captainAvailability__group--unavailable"><h3>Unavailable (${unavailablePlayers.length})${waitingPlayers.length ? ` · Waiting (${waitingPlayers.length})` : ""}</h3>${responseList(unavailablePlayers, "Unavailable", "no")}${waitingPlayers.length ? responseList(waitingPlayers, "Waiting", "waiting") : ""}</section>
         </div>
@@ -785,7 +788,7 @@ export async function renderCaptainPage(root, query, token, navigation = {}) {
   }
 
   const ownTeams = type === "INTERNAL" ? (adminMode ? ["BLUE","ORANGE"] : [captainTeam]) : ["MLFC"];
-  const fieldGroups = (type === "INTERNAL" ? ["BLUE","ORANGE"] : ["MLFC"]).map(team => ({team, label:team === "BLUE" ? String(m.teamHomeName || "Blue") : team === "ORANGE" ? String(m.teamAwayName || "Orange") : "MLFC", players:(data.teams || []).filter(r => r.team === team).map(r => r.playerName), captain:team === "ORANGE" ? capt.captain2 : capt.captain1}));
+  const fieldGroups = (type === "INTERNAL" ? ["BLUE","ORANGE"] : ["MLFC"]).map(team => ({team, label:team === "ORANGE" ? awayTeamLabel : homeTeamLabel, players:(data.teams || []).filter(r => r.team === team).map(r => r.playerName), captain:team === "ORANGE" ? capt.captain2 : capt.captain1}));
   const fieldPositions = positionMap(data.teams);
   const fieldPhotos = Object.fromEntries((data.teams || []).filter(row => row.photoUrl).map(row => [row.playerName, row.photoUrl]));
   const restoredFieldDraft = lsGet(fieldDraftKey(code, captain));
@@ -824,7 +827,7 @@ export async function renderCaptainPage(root, query, token, navigation = {}) {
       const file = await captainTeamImageFile(m, when, team, fieldPositions);
       if (!file) throw new Error("Could not create the team image.");
       const captainMessage = String(root.querySelector("#captainShareMessage")?.value || "").trim();
-      const text = [`${m.title} · ${team.label}`, captainMessage].filter(Boolean).join("\n\n");
+      const text = [`${displayClubName(m.title)} · ${team.label}`, captainMessage].filter(Boolean).join("\n\n");
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ title: `${team.label} team sheet`, text, files: [file] });
         toastSuccess("Team PNG shared.");
@@ -1680,13 +1683,13 @@ export async function renderCaptainPage(root, query, token, navigation = {}) {
           return;
         }
 
-        // Opponent match: ensure MLFC score matches total goals entered
+        // Opponent match: ensure MLSC score matches total goals entered
         if (!adminMode && type !== "INTERNAL") {
           const mlfcScore = clampInt(String(m.scoreHome ?? "").trim(), 0, 99);
           if (mlfcScore != null && rows.length === ratablePlayers.length) {
             const totalGoals = rows.reduce((s,r)=>s+Number(r.goals||0),0);
             if (totalGoals !== mlfcScore) {
-              throw new Error(`MLFC score (${mlfcScore}) must match total goals entered (${totalGoals}).`);
+              throw new Error(`MLSC score (${mlfcScore}) must match total goals entered (${totalGoals}).`);
             }
           }
         }

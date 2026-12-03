@@ -32,7 +32,7 @@ async (page) => {
     const dialog = page.getByRole('dialog', {name:'Player season history'});
     for (const [index, name] of names.entries()) {
       await page.getByRole('button', {name,exact:true}).click();
-      const button = dialog.getByRole('button', {name:`Download ${name} FC card`,exact:true});
+      const button = dialog.getByRole('button', {name:`Download ${name} player card`,exact:true});
       await button.waitFor();
       for (const width of [320,390,1280]) {
         await page.setViewportSize({width,height:844});
@@ -46,11 +46,11 @@ async (page) => {
       await button.focus();
       await page.keyboard.press('Enter');
       const download = await downloadEvent;
-      assert(download.suggestedFilename() === `mlfc-${name.toLowerCase().replaceAll(' ','-')}-card.png`, 'Filename identifies the selected player');
+      assert(download.suggestedFilename() === `mlsc-${name.toLowerCase().replaceAll(' ','-')}-card.png`, 'Filename identifies the selected player');
       if (index === 0) await download.saveAs('output/playwright/leaderboard-transparent-card.png');
       await page.waitForFunction(() => !document.querySelector('[data-download-fc-card]').disabled);
       const source = await page.evaluate(() => window.fixtureCardSources.at(-1));
-      assert(source.includes(name), 'Export contains the selected player');
+      assert(source.includes(name) && source.includes('>MLSC</text>'), 'Export contains the selected player and MLSC branding');
       assert(source.includes('<image href=') === (index === 0), 'Portrait embeds when available and falls back safely otherwise');
       await page.keyboard.press('Escape');
     }
@@ -70,7 +70,7 @@ async (page) => {
     await button.waitFor();
     await page.evaluate(() => { window.fixtureToBlob = HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob = function(callback) { callback(null); }; });
     await button.click();
-    await page.getByText('Could not download the FC card. Please try again.', {exact:true}).waitFor();
+    await page.getByText('Could not download the player card. Please try again.', {exact:true}).waitFor();
     assert(!await button.isDisabled(), 'Failed downloads allow retry');
     await page.evaluate(() => { HTMLCanvasElement.prototype.toBlob = window.fixtureToBlob; });
     const retryEvent = page.waitForEvent('download');

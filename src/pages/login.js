@@ -1,3 +1,4 @@
+import { displayClubName } from "../club.js";
 import { API } from "../api/endpoints.js";
 import { clearAuth, setCachedUser, setToken, getToken, getCachedUser, refreshMe, updateNavForUser } from "../auth.js";
 import { toastSuccess, toastError, toastInfo, toastWarn } from "../ui/toast.js";
@@ -480,10 +481,10 @@ export async function renderLoginPage(root, query = new URLSearchParams()) {
         return `${groupHeading}<div class="notificationSwipe"><div class="notificationSwipe__hint" aria-hidden="true"><span>✓ Clear</span><span>Clear ✓</span></div>
           <article class="notificationCard" data-notification-id="${esc(n.id)}" tabindex="-1">
             ${safeHttpsUrl(n.imageUrl) ? `<img class="notificationCard__image" src="${esc(safeHttpsUrl(n.imageUrl))}" alt="" loading="lazy" decoding="async">` : ""}
-            <div class="notificationCard__head"><div class="notificationCard__title">${esc(n.title || "Club update")}</div><button class="notificationCard__clear" type="button" data-close="${esc(n.id)}" aria-label="Clear notification: ${esc(n.title || "Club update")}"><span aria-hidden="true">×</span> Clear</button></div>
-            <div class="notificationCard__message">${esc(n.message)}</div>
+            <div class="notificationCard__head"><div class="notificationCard__title">${esc(displayClubName(n.title || "Club update"))}</div><button class="notificationCard__clear" type="button" data-close="${esc(n.id)}" aria-label="Clear notification: ${esc(displayClubName(n.title || "Club update"))}"><span aria-hidden="true">×</span> Clear</button></div>
+            <div class="notificationCard__message">${esc(displayClubName(n.message))}</div>
             <div class="small">${esc(when)}</div>
-            <div class="notificationCard__actions">${appLink ? `<button class="btn primary" data-open-captain="${esc(appLink)}">Open captain page</button>` : n.publicCode || n.matchCode ? `<button class="btn primary" data-open="${esc(n.publicCode || n.matchCode)}">Open match</button>` : `${link ? `<a class="btn primary" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open link</a>` : ""}${embed ? `<button class="btn gray" data-embed-url="${esc(embed)}" data-embed-title="${esc(n.title || "Registration")}">Open here</button>` : ""}`}</div>
+            <div class="notificationCard__actions">${appLink ? `<button class="btn primary" data-open-captain="${esc(appLink)}">Open captain page</button>` : n.publicCode || n.matchCode ? `<button class="btn primary" data-open="${esc(n.publicCode || n.matchCode)}">Open match</button>` : `${link ? `<a class="btn primary" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open link</a>` : ""}${embed ? `<button class="btn gray" data-embed-url="${esc(embed)}" data-embed-title="${esc(displayClubName(n.title || "Registration"))}">Open here</button>` : ""}`}</div>
           </article></div>`;
       }).join("");
       list.querySelectorAll(".notificationCard").forEach(card => {

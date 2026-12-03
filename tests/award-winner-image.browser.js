@@ -78,7 +78,7 @@ async (page) => {
     const text=await page.evaluate(()=>window.fixtureText.join('\n'));
     for(const value of ['Players’ player','Summer season 2026','1ST','2ND','3RD','12 VOTES','7 VOTES','4 VOTES','ADMIN PREVIEW'])assert(text.includes(value),`Poster includes ${value}`);
     const svg=await page.evaluate(()=>window.fixtureSvg);
-    assert(svg.length===3 && svg.some(source=>source.includes('94 OVR') && source.includes('Alex Morgan')),'Export uses actual FC card model');
+    assert(svg.length===3 && svg.some(source=>source.includes('94 OVR') && source.includes('Alex Morgan')),'Export uses actual player card model');
     assert(svg.some(source=>source.includes('data:image/png')),'Available portrait is embedded');
     assert(svg.some(source=>source.includes('Jamie Clarke') && !source.includes('<image href=')),'Failed portrait uses existing silhouette fallback');
     assert((await preview.innerText()).includes('does not publish results'),'Share modal explains separate publication');
@@ -91,7 +91,7 @@ async (page) => {
     const downloadEvent=page.waitForEvent('download');
     await preview.getByRole('link',{name:'Download image',exact:true}).click();
     const download=await downloadEvent;
-    assert(download.suggestedFilename()==='mlfc-award-winners.png','Winner PNG downloads');
+    assert(download.suggestedFilename()==='mlsc-award-winners.png','Winner PNG downloads');
     await download.saveAs('output/playwright/award-winner-podium.png');
     for(const width of [320,390,768,1280]){
       await page.setViewportSize({width,height:844});
@@ -172,7 +172,7 @@ async (page) => {
     const allDownloadEvent=page.waitForEvent('download');
     await combined.getByRole('link',{name:'Download image',exact:true}).click();
     const allDownload=await allDownloadEvent;
-    assert(allDownload.suggestedFilename()==='mlfc-all-award-winners.png','Combined image has its own file');
+    assert(allDownload.suggestedFilename()==='mlsc-all-award-winners.png','Combined image has its own file');
     await allDownload.saveAs('output/playwright/all-award-winners.png');
     for(const width of [320,390,768,1280]){
       await page.setViewportSize({width,height:844});
@@ -218,6 +218,6 @@ async (page) => {
     assert(await page.locator('.awardBallots [data-id="podium"] .awardWinner').count()===0,'Sharing does not reveal private results on player ballot');
     assert(!calls.some(call=>call.action==='admin_award_publish'),'Winner sharing never calls publish');
     assert(errors.length===0,`No runtime errors: ${errors.join('; ')}`);
-    return {result:'passed',checks:'individual podium and combined category winners; fresh season FC cards and votes; repeated-winner card reuse; native sharing and download/caption fallback; ties, zero votes, long names and pagination; thirty categories in one mobile-safe canvas; failures and retry; focus and URL cleanup; player privacy; no publication writes; 320–1280px layout'};
+    return {result:'passed',checks:'individual podium and combined category winners; fresh season player cards and votes; repeated-winner card reuse; native sharing and download/caption fallback; ties, zero votes, long names and pagination; thirty categories in one mobile-safe canvas; failures and retry; focus and URL cleanup; player privacy; no publication writes; 320–1280px layout'};
   } finally {await context.close();}
 }

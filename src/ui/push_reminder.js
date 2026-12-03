@@ -35,7 +35,7 @@ export async function showPushEnableReminder(container = document.body) {
         <div class="small">Stay informed</div>
         <div class="h1" id="pushReminderTitle">Enable phone notifications</div>
         <p id="pushReminderMessage" class="small">${blocked
-          ? "Notifications are blocked. Enable them for MLFC in your phone settings, return to the app, then tap Check again."
+          ? "Notifications are blocked. Enable them for MLSC in your phone settings, return to the app, then tap Check again."
           : "Turn on notifications so you receive availability, team and match updates even when the app is closed."}</p>
         <div class="row" style="margin-top:16px; gap:10px; flex-wrap:wrap">
           <button class="btn primary" type="button" data-enable-push>${blocked ? "Check again" : "Enable notifications"}</button>

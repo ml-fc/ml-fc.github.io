@@ -1,13 +1,13 @@
 {
   "id": "/",
-  "name": "Manor Lakes Football Club",
-  "short_name": "MLFC",
+  "name": "Manor Lakes Soccer Club",
+  "short_name": "MLSC",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#07111e",
   "theme_color": "#07111e",
-  "description": "Weekly match availability, teams, captains and ratings for Manor Lakes Football Club.",
+  "description": "Weekly match availability, teams, captains and ratings for Manor Lakes Soccer Club.",
   "icons": [
     { "src": "/assets/icons/icon-192.png?v=2026-09-18.27", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/assets/icons/icon-512.png?v=2026-09-18.27", "sizes": "512x512", "type": "image/png", "purpose": "any" },

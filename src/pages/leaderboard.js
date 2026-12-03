@@ -1,3 +1,4 @@
+import { displayClubName } from "../club.js";
 import { bindFcCardEditions, fcCardThumbnail, fcCardHtml, fcCardUpdateHtml, drawFcCard } from "../ui/fc_card.js";
 // src/pages/leaderboard.js
 import { API } from "../api/endpoints.js";
@@ -149,14 +150,14 @@ function renderPlayerHistory(dialog, data) {
       </div>
       <div class="playerMatchList">${matches.map(m => {
         const score = String(m.scoreHome ?? "").trim() !== "" && String(m.scoreAway ?? "").trim() !== "" ? `${esc(m.scoreHome)}–${esc(m.scoreAway)}` : "—";
-        return `<div class="playerMatch"><div><b>${esc(m.title || "Match")}${Number(m.potmAward) ? " 🏆" : ""}</b><span>${esc(m.date || "")} · ${esc(m.team || m.type || "")}</span></div><div class="playerMatch__score">${score}</div><div class="playerMatch__stats"><span>${Number(m.goals || 0)} G</span><span>${Number(m.assists || 0)} A</span><span>${m.rating == null ? "—" : Number(m.rating).toFixed(1)} R</span><span>${Number(m.potmVotes || 0)} votes</span></div></div>`;
+        return `<div class="playerMatch"><div><b>${esc(displayClubName(m.title || "Match"))}${Number(m.potmAward) ? " 🏆" : ""}</b><span>${esc(m.date || "")} · ${esc(displayClubName(m.team || m.type || ""))}</span></div><div class="playerMatch__score">${score}</div><div class="playerMatch__stats"><span>${Number(m.goals || 0)} G</span><span>${Number(m.assists || 0)} A</span><span>${m.rating == null ? "—" : Number(m.rating).toFixed(1)} R</span><span>${Number(m.potmVotes || 0)} votes</span></div></div>`;
       }).join("") || `<div class="emptyState"><b>No matches yet</b><span>This player has no recorded season history.</span></div>`}</div>
     </div>`;
   dialog.querySelector("[data-close-history]").onclick = () => dialog.close();
 }
 
 function leaderboardCardHtml(card,name){
-  return `<div class="leaderCardWrap"><div class="leaderCardPreview">${fcCardHtml(card,name)}<button class="btn gray leaderCardDownload" type="button" data-download-fc-card aria-label="Download ${esc(name)} FC card" title="Download FC card (transparent PNG)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/></svg></button></div>${fcCardUpdateHtml(card)}</div>`;
+  return `<div class="leaderCardWrap"><div class="leaderCardPreview">${fcCardHtml(card,name)}<button class="btn gray leaderCardDownload" type="button" data-download-fc-card aria-label="Download ${esc(name)} player card" title="Download player card (transparent PNG)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/></svg></button></div>${fcCardUpdateHtml(card)}</div>`;
 }
 
 async function downloadFcCard(button, card, name) {
@@ -174,16 +175,16 @@ async function downloadFcCard(button, card, name) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `mlfc-${String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "player"}-card.png`;
+    link.download = `mlsc-${String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "player"}-card.png`;
     document.body.append(link);
     try { link.click(); }
     finally {
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
-    toastSuccess("FC card downloaded.");
+    toastSuccess("Player card downloaded.");
   } catch {
-    toastError("Could not download the FC card. Please try again.");
+    toastError("Could not download the player card. Please try again.");
   } finally {
     button.disabled = false;
     button.removeAttribute("aria-busy");
@@ -255,7 +256,7 @@ export async function renderLeaderboardPage(root, query, tokenFromRouter) {
             <button class="btn gray" id="sortAssists">Assists</button>
             <button class="btn gray" id="sortPotm">POTM</button>
             <button class="btn gray" id="sortRating">Rating</button>
-            <button class="btn gray" id="sortFcCard">FC Card</button>
+            <button class="btn gray" id="sortFcCard">Player card</button>
           </div>
         </div>
       </div>
@@ -419,18 +420,18 @@ export async function renderLeaderboardPage(root, query, tokenFromRouter) {
     const button = root.querySelector("#sortFcCard");
     button.disabled = true;
     button.textContent = "Loading…";
-    msg.textContent = "Loading FC Cards once for this season…";
+    msg.textContent = "Loading player cards once for this season…";
     try {
       const res = await API.leaderboardSeason(seasonId, true);
       if (getRouteToken() !== token) return;
-      if (!res.ok) return toastError(res.error || "Could not load FC Cards");
+      if (!res.ok) return toastError(res.error || "Could not load player cards");
       rows = res.rows || [];
       lsSet(lbKey(seasonId), { ts: now(), data: res });
-      msg.textContent = "FC Cards cached on this device.";
+      msg.textContent = "Player cards cached on this device.";
       renderCurrentTable();
     } finally {
       button.disabled = false;
-      button.textContent = "FC Card";
+      button.textContent = "Player card";
     }
   };
 

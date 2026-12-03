@@ -1,3 +1,4 @@
+import { displayClubName } from "../club.js";
 import { cardEdition, editionArt, editionDefs, foilLayer, fitCardText, escapeCardText as escape } from './fc_card_editions.js';
 
 // One scalable design for the season, leaderboard, and high-resolution exports.
@@ -57,7 +58,7 @@ export function fcCardSvg(card, name, photo = card.photoUrl, edition = cardEditi
         <text x="${edition ? 128 : 184}" y="${edition ? 677 : 672}" font-size="${edition ? 16 : 13}" font-weight="700" letter-spacing="1.1">${escape(card.status || "LIVE")}</text>
         <text x="${edition ? 472 : 416}" y="${edition ? 677 : 672}" font-size="${edition ? 16 : 13}" font-weight="700" letter-spacing="1.1">${Number(card.appearances) || 0} APPS</text>
         ${edition ? "" : `<path d="M277 648 H323 V674 L300 688 L277 674Z" fill="#302609"/>
-          <text x="300" y="669" fill="#f8db7c" font-size="12" font-weight="900">MLFC</text>`}
+          <text x="300" y="669" fill="#f8db7c" font-size="12" font-weight="900">MLSC</text>`}
       </g>
     </g>
     <path d="${SHAPE}" fill="none" stroke="url(#${id}-${edition ? "foil" : "edge"})" stroke-width="${edition ? 3.5 : 5}"/>
@@ -108,7 +109,7 @@ export function bindFcCardEditions(host, card, name) {
 
 export function fcCardThumbnail(card, name) {
   const edition = preferredEdition(card, name);
-  const label = `${score(card.overall)} overall ${card.position || "CM"} FC card${edition ? " · " + edition.label : ""}`;
+  const label = `${score(card.overall)} overall ${card.position || "CM"} player card${edition ? " · " + edition.label : ""}`;
   const theme = edition?.theme;
   const style = theme ? ` style="background:${theme.base};color:${theme.ink};--fc-thumb-glass:${theme.base}"` : "";
   const foil = theme ? `<svg class="lbFcFoil" aria-hidden="true" viewBox="24 18 552 714" preserveAspectRatio="xMidYMid slice">${foilLayer(theme, `fc-thumb-${++sequence}`)}</svg>` : "";
@@ -152,7 +153,7 @@ export function fcCardUpdateHtml(card) {
       const authority=String(boost.authority||"").toUpperCase()==="ADMIN"?"Admin":"Captain";
       reasons.push(`<li><b>${authority} boost · ${escape(boost.attribute)}</b><span>${signed(boost.change)} (${signed(boost.multiplier,0)}×) · added ${escape(cardDate(boost.addedAt||boost.date))}</span></li>`);
     }
-    const matches=(update.matches||[]).map(match=>`<div><time datetime="${escape(String(match.date||"").slice(0,10))}">${escape(cardDate(match.date))}</time><b>${escape(match.title||"Match")}</b></div>`).join("");
+    const matches=(update.matches||[]).map(match=>`<div><time datetime="${escape(String(match.date||"").slice(0,10))}">${escape(cardDate(match.date))}</time><b>${escape(displayClubName(match.title||"Match"))}</b></div>`).join("");
     latestHtml=`<section class="fcUpdateSummary__section" aria-labelledby="fcLatestUpdateTitle"><header><div><span>Last rating update</span><h3 id="fcLatestUpdateTitle">What changed</h3></div><small>Added ${escape(cardDate(update.addedAt||update.date))}</small></header><div class="fcUpdateSummary__matches">${matches}</div><div class="fcUpdateSummary__chips">${updateChips(card.latestChanges)}</div><ul class="fcUpdateSummary__reasons">${reasons.join("")}</ul></section>`;
   }
   let injuryHtml="";

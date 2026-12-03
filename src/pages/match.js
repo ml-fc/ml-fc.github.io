@@ -1,3 +1,4 @@
+import { displayClubName } from "../club.js";
 import { matchGroundHtml, matchGroundText } from "../ui/match_ground.js";
 import { mountSeasonHonours } from '../ui/season_honours.js';
 // src/pages/match.js
@@ -88,11 +89,11 @@ function startMatchDetailLiveRefresh(root, code) {
 function matchTeamLabel(m, side) {
   const t = String(m?.type || "").toUpperCase();
   if (t === "INTERNAL") return side === "HOME"
-    ? String(m?.teamHomeName || "Blue")
-    : String(m?.teamAwayName || "Orange");
+    ? displayClubName(m?.teamHomeName || "Blue")
+    : displayClubName(m?.teamAwayName || "Orange");
   return side === "HOME"
-    ? String(m?.teamHomeName || "MLFC")
-    : String(m?.teamAwayName || "Opponent");
+    ? displayClubName(m?.teamHomeName || "MLSC")
+    : displayClubName(m?.teamAwayName || "Opponent");
 }
 
 function formatResultLabel(m) {
@@ -295,7 +296,7 @@ function homeLiveBannerHtml(matches) {
   const featured = live[0];
   return `<section class="liveMatchBanner" aria-label="Live match">
     <div class="liveMatchBanner__signal"><span class="liveSignal" aria-hidden="true"></span><strong>LIVE</strong></div>
-    <div class="liveMatchBanner__copy"><span>${live.length > 1 ? `${live.length} matches are live` : "Watch now"}</span><b>${escapeHtml(featured.title || "Manor Lakes FC live")}</b></div>
+    <div class="liveMatchBanner__copy"><span>${live.length > 1 ? `${live.length} matches are live` : "Watch now"}</span><b>${escapeHtml(displayClubName(featured.title || "Manor Lakes SC live"))}</b></div>
     <button class="btn liveMatchBanner__button" type="button" data-live-open="${escapeHtml(featured.publicCode)}">Watch live</button>
   </section>`;
 }
@@ -330,7 +331,7 @@ function matchStreamPlayerHtml(match) {
       <button class="btn matchStreamPlayer__fullscreen" type="button" data-stream-fullscreen>Full screen</button>
     </header>
     <div class="matchStreamPlayer__frame">
-      <iframe src="${embedUrl}" title="${escapeHtml(match?.title || "MLFC match")} YouTube stream" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>
+      <iframe src="${embedUrl}" title="${escapeHtml(displayClubName(match?.title || "MLSC match"))} YouTube stream" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>
     </div>
   </section>`;
 }
@@ -455,10 +456,10 @@ async function publicTeamSheetImageFile(match, when, homeName, homeRows, awayNam
   context.fillRect(0, 0, 1080, 1350);
   context.fillStyle = theme?.accent || "#72d7fa";
   context.font = "900 23px Arial";
-  context.fillText("MANOR LAKES FC · DIGITAL TEAM SHEET", 55, 55);
+  context.fillText("MANOR LAKES SC · DIGITAL TEAM SHEET", 55, 55);
   context.fillStyle = "#fff";
   context.font = "900 42px Arial";
-  context.fillText(String(match.title || "MATCH").toUpperCase(), 55, 108, 970);
+  context.fillText(displayClubName(match.title || "MATCH").toUpperCase(), 55, 108, 970);
   context.fillStyle = "#bed2dc";
   context.font = "700 21px Arial";
   context.fillText(when, 55, 144);
@@ -552,17 +553,17 @@ async function publicTeamSheetImageFile(match, when, homeName, homeRows, awayNam
   }
   context.textAlign = "left";
   context.fillStyle = "#bed2dc"; context.font = "700 18px Arial";
-  context.fillText("Shared from the public MLFC match page", 55, 1325);
+  context.fillText("Shared from the public MLSC match page", 55, 1325);
   const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
-  return blob ? new File([blob], `mlfc-team-sheet-${match.publicCode}.png`, { type: "image/png" }) : null;
+  return blob ? new File([blob], `mlsc-team-sheet-${match.publicCode}.png`, { type: "image/png" }) : null;
 }
 
 async function sharePublicTeamSheet(match, when, homeName, homeRows, awayName, awayRows, captains) {
   const file = await publicTeamSheetImageFile(match, when, homeName, homeRows, awayName, awayRows, captains);
   if (!file) throw new Error("Could not create the team-sheet image.");
-  const text = `⚽ ${match.title}\n🗓️ ${when}\n\nView match: ${baseUrl()}#/match?code=${match.publicCode}`;
+  const text = `⚽ ${displayClubName(match.title)}\n🗓️ ${when}\n\nView match: ${baseUrl()}#/match?code=${match.publicCode}`;
   if (navigator.share && navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ title: `${match.title} team sheet`, text, files: [file] });
+    await navigator.share({ title: `${displayClubName(match.title)} team sheet`, text, files: [file] });
     return "image";
   }
   const url = URL.createObjectURL(file);
@@ -751,14 +752,14 @@ function whatsappAvailabilityMessage(match, availability) {
   const homeMarker = internalMatch ? "🔵" : "🔴";
   const awayMarker = internalMatch ? "🟠" : "⚪";
   return [
-    `⚽ *${match.title}*`,
+    `⚽ *${displayClubName(match.title)}*`,
     `${homeMarker} *${matchTeamLabel(match, "HOME")}* vs ${awayMarker} *${matchTeamLabel(match, "AWAY")}*`,
     `🗓️ ${when}`,
     ...(matchGroundText(match) ? [matchGroundText(match)] : []),
     `👥 ${confirmed}/${maximum} players confirmed · ${spotsLeft} ${spotsLeft === 1 ? "spot" : "spots"} left`,
     "",
     "Availability is shown in the attached image.",
-    "Update your response in the MLFC app:",
+    "Update your response in the MLSC app:",
     `${baseUrl()}#/match?code=${match.publicCode}`,
   ].join("\n");
 }
@@ -766,9 +767,8 @@ function whatsappAvailabilityMessage(match, availability) {
 async function availabilityImageFile(match, availability) {
   const groups = availabilityGroups(availability);
   const maximum = availabilityLimitForMatch(match);
-  const internalMatch = String(match?.type || "").toUpperCase() === "INTERNAL";
-  const homeTeamName = String(match?.teamHomeName || (internalMatch ? "Blue" : "MLFC"));
-  const awayTeamName = String(match?.teamAwayName || (internalMatch ? "Orange" : "Opponent"));
+  const homeTeamName = matchTeamLabel(match, "HOME");
+  const awayTeamName = matchTeamLabel(match, "AWAY");
   const matchupLabel = `${homeTeamName} VS ${awayTeamName}`.toUpperCase();
   const available = { title: "AVAILABLE", names: groups.yes, color: "#45dc8a", maximum };
   const lowerGroups = [
@@ -805,9 +805,9 @@ async function availabilityImageFile(match, availability) {
   context.fillStyle = gradient; context.fillRect(0, 0, logicalWidth, logicalHeight);
   if (logo) context.drawImage(logo, 48, 34, 104, 104);
   context.fillStyle = "#72d7fa"; context.font = "900 22px Arial";
-  context.fillText("MANOR LAKES FC", 178, 55);
+  context.fillText("MANOR LAKES SC", 178, 55);
   context.fillStyle = "#ffffff"; context.font = "900 42px Arial";
-  const matchTitle = String(match.title || "MATCH").toUpperCase();
+  const matchTitle = displayClubName(match.title || "MATCH").toUpperCase();
   let titleLabel = matchTitle;
   while (titleLabel.length > 1 && context.measureText(`${titleLabel}…`).width > 515) titleLabel = titleLabel.slice(0, -1);
   if (titleLabel !== matchTitle) titleLabel += "…";
@@ -822,7 +822,7 @@ async function availabilityImageFile(match, availability) {
   const when = formatHumanDateTime(match.date, match.time);
   context.fillText(when, 1038, 88, 340);
   context.fillStyle = "#bed2dc"; context.font = "700 18px Arial";
-  context.fillText("Update your response in the MLFC app", 1038, 124);
+  context.fillText("Update your response in the MLSC app", 1038, 124);
   context.textAlign = "left";
 
   context.textAlign = "center";
@@ -883,9 +883,9 @@ async function availabilityImageFile(match, availability) {
   const lowerWidth = logicalWidth - margin * 2;
   lowerGroups.forEach((group, index) => drawPanel(group, margin, lowerTop, lowerWidth, lowerHeight, lowerColumns[index]));
   context.fillStyle = "#bed2dc"; context.font = "700 20px Arial";
-  context.fillText("Generated from the live MLFC availability list", 54, logicalHeight - 35);
+  context.fillText("Generated from the live MLSC availability list", 54, logicalHeight - 35);
   const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
-  return blob ? new File([blob], `mlfc-availability-${match.publicCode}.png`, { type: "image/png" }) : null;
+  return blob ? new File([blob], `mlsc-availability-${match.publicCode}.png`, { type: "image/png" }) : null;
 }
 
 async function shareAvailability(match, availability) {
@@ -893,7 +893,7 @@ async function shareAvailability(match, availability) {
   if (!file) throw new Error("Could not create the availability image.");
   const text = whatsappAvailabilityMessage(match, availability);
   if (navigator.share && navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ title: `${match.title} availability`, text, files: [file] });
+    await navigator.share({ title: `${displayClubName(match.title)} availability`, text, files: [file] });
     return "image";
   }
   const downloadUrl = URL.createObjectURL(file);
@@ -952,9 +952,9 @@ async function matchRecapImageFile(match, when, { scorers = [], assisters = [], 
   const logo = await loadCanvasImage("./assets/icons/icon-192.png");
   if (logo) context.drawImage(logo, 54, 42, 92, 92);
   context.fillStyle = "#72d7fa"; context.font = "900 23px Arial";
-  context.fillText("MANOR LAKES FC · MATCH RECAP", 170, 66);
+  context.fillText("MANOR LAKES SC · MATCH RECAP", 170, 66);
   context.fillStyle = "#ffffff"; context.font = "900 40px Arial";
-  context.fillText(fitRecapCanvasText(context, String(match.title || "MATCH").toUpperCase(), 850), 170, 112);
+  context.fillText(fitRecapCanvasText(context, displayClubName(match.title || "MATCH").toUpperCase(), 850), 170, 112);
   context.fillStyle = "#bed2dc"; context.font = "700 21px Arial";
   context.fillText(`${when} · ${String(match.type || "MATCH").toUpperCase()}`, 170, 145, 850);
 
@@ -1040,13 +1040,13 @@ async function matchRecapImageFile(match, when, { scorers = [], assisters = [], 
   });
 
   context.fillStyle = "#bed2dc"; context.font = "700 20px Arial";
-  context.fillText("Generated from the official MLFC match record", 60, logicalHeight - 43);
+  context.fillText("Generated from the official MLSC match record", 60, logicalHeight - 43);
   context.textAlign = "right";
   context.fillText(`${homeName.toUpperCase()} vs ${awayName.toUpperCase()}`, 1020, logicalHeight - 43, 470);
   context.textAlign = "left";
 
   const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
-  return blob ? new File([blob], `mlfc-match-recap-${match.publicCode}.png`, { type: "image/png" }) : null;
+  return blob ? new File([blob], `mlsc-match-recap-${match.publicCode}.png`, { type: "image/png" }) : null;
 }
 
 async function shareMatchRecap(match, when, highlights) {
@@ -1055,7 +1055,7 @@ async function shareMatchRecap(match, when, highlights) {
   const homeName = matchTeamLabel(match, "HOME");
   const awayName = matchTeamLabel(match, "AWAY");
   const lines = [
-    `⚽ *${match.title}*`,
+    `⚽ *${displayClubName(match.title)}*`,
     `*${homeName} ${match.scoreHome} – ${match.scoreAway} ${awayName}*`,
     `🗓️ ${when}`,
     ...(matchGroundText(match) ? [matchGroundText(match)] : []),
@@ -1066,7 +1066,7 @@ async function shareMatchRecap(match, when, highlights) {
   lines.push("", `${baseUrl()}#/match?code=${match.publicCode}`);
   const text = lines.join("\n");
   if (navigator.share && navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ title: `${match.title} match recap`, text, files: [file] });
+    await navigator.share({ title: `${displayClubName(match.title)} match recap`, text, files: [file] });
     return "image";
   }
   const downloadUrl = URL.createObjectURL(file);
@@ -1178,7 +1178,7 @@ function potmVoteBannerHtml(vote) {
   if (!vote?.publicCode) return "";
   return `<section class="potmPrompt" aria-labelledby="potmPromptTitle">
     <span class="potmPrompt__trophy" aria-hidden="true">🏆</span>
-    <div><div class="nextMatch__eyebrow">Voting is open</div><h2 id="potmPromptTitle">Choose your Player of the Match</h2><p>${escapeHtml(vote.title)} · open until Clubdesk closes voting${vote.currentVote ? ` · current vote: ${escapeHtml(vote.currentVote)}` : ""}</p></div>
+    <div><div class="nextMatch__eyebrow">Voting is open</div><h2 id="potmPromptTitle">Choose your Player of the Match</h2><p>${escapeHtml(displayClubName(vote.title))} · open until Clubdesk closes voting${vote.currentVote ? ` · current vote: ${escapeHtml(vote.currentVote)}` : ""}</p></div>
     <button class="btn potmPrompt__button" type="button" data-potm-open="${escapeHtml(vote.publicCode)}">${vote.currentVote ? "Change vote" : "Vote now"}</button>
   </section>`;
 }
@@ -1324,10 +1324,10 @@ function lastResultCardHtml(result) {
   return `<section class="nextMatch__lastResult" aria-labelledby="lastResultTitle">
     <h2 class="nextMatch__lastLabel" id="lastResultTitle">Last result</h2>
     <div class="nextMatch__lastSummary">
-      <div class="nextMatch__lastScore"><b>${escapeHtml(result.title)}</b><strong>${result.score?.pending ? "Score update pending" : escapeHtml(`${result.score?.home ?? "–"} — ${result.score?.away ?? "–"}`)}</strong></div>
+      <div class="nextMatch__lastScore"><b>${escapeHtml(displayClubName(result.title))}</b><strong>${result.score?.pending ? "Score update pending" : escapeHtml(`${result.score?.home ?? "–"} — ${result.score?.away ?? "–"}`)}</strong></div>
       ${latestResultEventLine(result)}
     </div>
-    <button class="btn nextMatch__lastOpen" type="button" data-next-open="${escapeHtml(result.publicCode)}" aria-label="Open ${escapeHtml(result.title)}">Open match</button>
+    <button class="btn nextMatch__lastOpen" type="button" data-next-open="${escapeHtml(result.publicCode)}" aria-label="Open ${escapeHtml(displayClubName(result.title))}">Open match</button>
   </section>`;
 }
 
@@ -1365,7 +1365,7 @@ function renderNextMatchDashboard(host, data) {
   const score = match.score || {};
   const hasScore = String(score.home ?? "") !== "" && String(score.away ?? "") !== "";
   const team = String(assignment.team || "").toUpperCase();
-  const teamName = String(assignment.teamName || team);
+  const teamName = displayClubName(assignment.teamName || team);
   const fieldRole = String(assignment.fieldRole || "").toUpperCase();
   const roleLabel = assignment.isCaptain ? "Captain" : team ? "Player" : "Check back after team selection.";
   const action = match.contextualAction || null;
@@ -1384,7 +1384,7 @@ function renderNextMatchDashboard(host, data) {
       <header class="nextMatch__head">
         <div>
           <div class="nextMatch__eyebrow">Your next fixture</div>
-          <h1 id="nextMatchTitle">${escapeHtml(match.title)}</h1>
+          <h1 id="nextMatchTitle">${escapeHtml(displayClubName(match.title))}</h1>
           <p>${escapeHtml(formatHumanDateTime(match.date, match.time))} <span aria-hidden="true">·</span> ${escapeHtml(match.type)}</p>
           ${matchGroundHtml(match)}
         </div>
@@ -1724,11 +1724,11 @@ function renderMatchList(root, seasonId, openMatches) {
                 ${streamStatus(m) === "LIVE" && validYouTubeVideoId(m.streamVideoId) ? `<span class="badge badge--live"><span class="liveSignal" aria-hidden="true"></span>LIVE</span>` : ""}
                 <span class="badge" data-captain-badge="${escapeHtml(m.publicCode)}" style="background:#111827;color:#fff; display:${ACTIVE_MATCH.captainCodes?.includes?.(m.publicCode) ? "inline-flex" : "none"}">CAPTAIN</span>
                 </div>
-                <div class="fixtureRow__title">${escapeHtml(m.title || "Match")}</div>
+                <div class="fixtureRow__title">${escapeHtml(displayClubName(m.title || "Match"))}</div>
                 <div class="small fixtureRow__meta">${escapeHtml(formatHumanDateTime(m.date,m.time))} <span aria-hidden="true">·</span> ${escapeHtml(m.type)}</div>
                 ${formatResultLabel(m) ? `<div class="fixtureRow__result"><span>Full time</span><b>${escapeHtml(formatResultLabel(m))}</b></div>` : `<div class="fixtureRow__status"><span aria-hidden="true">●</span> ${Number(m.availabilityLocked) === 1 || String(m.availabilityLocked).toUpperCase() === "TRUE" ? "Availability closed" : "Availability open"}</div>`}
               </div>
-              <button class="btn ${streamStatus(m) === "LIVE" ? "fixtureRow__live" : "primary"} fixtureRow__open" data-open="${escapeHtml(m.publicCode)}" aria-label="${streamStatus(m) === "LIVE" ? "Watch live" : "View"} ${escapeHtml(m.title || "match")}">${streamStatus(m) === "LIVE" ? "Watch live" : "View match"}</button>
+              <button class="btn ${streamStatus(m) === "LIVE" ? "fixtureRow__live" : "primary"} fixtureRow__open" data-open="${escapeHtml(m.publicCode)}" aria-label="${streamStatus(m) === "LIVE" ? "Watch live" : "View"} ${escapeHtml(displayClubName(m.title || "match"))}">${streamStatus(m) === "LIVE" ? "Watch live" : "View match"}</button>
             </article>
           `).join("")
           : `<div class="emptyState"><b>No open matches</b><span>New fixtures will appear here when the club desk publishes them.</span></div>`
@@ -1808,7 +1808,7 @@ function renderPastArea(root, seasonId) {
   pastArea.innerHTML = items.length
     ? items.map(m=>`
         <div style="padding:10px 0; border-bottom:1px solid rgba(11,18,32,0.10)">
-          <div style="font-weight:950">${escapeHtml(m.title)}</div>
+          <div style="font-weight:950">${escapeHtml(displayClubName(m.title))}</div>
           <div class="small">${escapeHtml(formatHumanDateTime(m.date,m.time))} • ${escapeHtml(m.type)} • ${escapeHtml(m.status)}</div>
           ${formatResultLabel(m) ? `<div class="small" style="margin-top:4px"><b>Result:</b> ${escapeHtml(formatResultLabel(m))}</div>` : ``}
           <div class="row" style="margin-top:8px">
@@ -1943,9 +1943,7 @@ const cap = availabilityLimitForMatch(m);
 
   function teamLabel(side) {
     // side: "HOME" | "AWAY"
-    const t = String(m.type || "").toUpperCase();
-    if (t === "INTERNAL") return side === "HOME" ? String(m.teamHomeName || "Blue") : String(m.teamAwayName || "Orange");
-    return side === "HOME" ? String(m.teamHomeName || "MLFC") : String(m.teamAwayName || "Opponent");
+    return matchTeamLabel(m, side);
   }
 
   function resultInline() {
@@ -2004,7 +2002,7 @@ const cap = availabilityLimitForMatch(m);
   detail.innerHTML = `
     ${matchStreamPlayerHtml(m)}
     <div class="card">
-      <div style="font-weight:950; font-size:18px">${escapeHtml(m.title)}</div>
+      <div style="font-weight:950; font-size:18px">${escapeHtml(displayClubName(m.title))}</div>
       <div class="small" style="margin-top:6px">${escapeHtml(when)} • ${escapeHtml(m.type)} • ${escapeHtml(m.status)}</div>
       ${matchGroundHtml(m)}
       <div class="small" id="detailMsg" style="margin-top:10px">Refresh your browser to reload match details from the server.</div>

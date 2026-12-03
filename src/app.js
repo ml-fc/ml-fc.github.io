@@ -1,3 +1,4 @@
+import { displayClubName } from "./club.js";
 import { startRouter } from "./router.js";
 import { warmAppData } from "./prefetch.js";
 import { initReloadContext } from "./nav_state.js";
@@ -169,7 +170,7 @@ async function checkNotificationsOnce() {
 
   if (newly.length) {
     const first = newly[0];
-    notifyDesktop("MLFC", newly.length === 1 ? first.message : `${newly.length} new notifications`, newly);
+    notifyDesktop("MLSC", newly.length === 1 ? displayClubName(first.message) : `${newly.length} new notifications`, newly);
     try {
       localStorage.setItem(LS_NOTIFIED, JSON.stringify(Array.from(ids).slice(0, 200)));
     } catch {

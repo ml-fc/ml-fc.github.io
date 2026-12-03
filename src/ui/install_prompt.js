@@ -53,7 +53,7 @@ function buildDialog(mode) {
       <button class="installPrompt__close" type="button" aria-label="Close install prompt">×</button>
       <img class="installPrompt__icon" src="./assets/icons/icon-192.png" alt="" />
       <div>
-        <div class="installPrompt__eyebrow">Manor Lakes FC</div>
+        <div class="installPrompt__eyebrow">Manor Lakes SC</div>
         <h2 id="installPromptTitle">Install the app</h2>
         ${appleHelp}
       </div>

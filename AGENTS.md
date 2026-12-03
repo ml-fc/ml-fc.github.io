@@ -1,8 +1,8 @@
-# Manor Lakes FC frontend instructions
+# Manor Lakes SC frontend instructions
 
 ## Project overview
 
-This repository is the production frontend for Manor Lakes Football Club. It is a dependency-free static progressive web app hosted at `https://ml-fc.github.io/`.
+This repository is the production frontend for Manor Lakes Soccer Club. It is a dependency-free static progressive web app hosted at `https://ml-fc.github.io/`.
 
 - `index.html` contains the persistent application shell.
 - `styles.css` contains the complete responsive matchday visual system.

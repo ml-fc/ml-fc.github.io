@@ -1,4 +1,4 @@
-/* MLFC Service Worker
+/* MLSC Service Worker
  * - Caches static assets for offline/instant load
  * - Does NOT cache API responses (we cache API data in localStorage/sessionStorage in JS)
 
@@ -82,6 +82,7 @@ const STATIC_ASSETS = [
   "/src/nav_state.js",
   "/src/cache_cleanup.js",
   "/src/config.js",
+  "/src/club.js",
   "/src/themes.js",
   "/assets/goats/goat.svg",
   "/assets/goats/neymar.jpg",
@@ -211,6 +212,13 @@ self.addEventListener("message", (event) => {
   }
 });
 
+function displayClubName(value) {
+  return String(value)
+    .replace(/\bManor Lakes Football Club\b/gi, "Manor Lakes Soccer Club")
+    .replace(/\bManor Lakes FC\b/gi, "Manor Lakes SC")
+    .replace(/\bMLFC\b/g, "MLSC");
+}
+
 self.addEventListener("push", (event) => {
   let data = {};
   try {
@@ -233,8 +241,8 @@ self.addEventListener("push", (event) => {
   const notification = data?.notification && typeof data.notification === "object"
     ? data.notification
     : data;
-  const title = String(notification?.title || data?.title || "Manor Lakes FC");
-  const body = String(notification?.body || data?.body || data?.message || "Open the app to view your update.");
+  const title = displayClubName(notification?.title || data?.title || "Manor Lakes SC");
+  const body = displayClubName(notification?.body || data?.body || data?.message || "Open the app to view your update.");
   const options = {
     body,
     icon: "/assets/icons/icon-192.png",

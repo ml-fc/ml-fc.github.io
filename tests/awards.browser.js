@@ -136,7 +136,7 @@ async (page) => {
     assert(drawn.includes('20 Dec 2099') && drawn.includes('21 Dec 2099') && drawn.includes('Melbourne'),'Image includes each Melbourne deadline');
     assert(!drawn.includes('Final category'),'Image excludes closed categories');
     assert(drawn.includes('#/awards?seasonId=fixture-awards'),'Image contains ballot URL');
-    assert(drawn.includes('MANOR LAKES FC') && drawn.includes('YOUR VOTE.'),'Image has club identity and voting call to action');
+    assert(drawn.includes('MANOR LAKES SC') && drawn.includes('YOUR VOTE.'),'Image has club identity and voting call to action');
     const bounds=await page.evaluate(()=>window.fixtureDrawnBounds);
     assert(bounds.every(b=>b.x>=0 && b.y<b.canvasHeight && b.x+b.width<=b.canvasWidth),'Poster text fits canvas');
     assert(await votingShare.locator('textarea').count()===0,'Image replaces text message preview');
@@ -145,12 +145,12 @@ async (page) => {
     assert((await page.evaluate(()=>window.fixtureCopiedText)).endsWith('#/awards?seasonId=fixture-awards'),'Copy includes clickable ballot link');
     await votingShare.getByRole('button',{name:'Share image & link',exact:true}).click();
     const shared=await page.evaluate(()=>({text:window.fixtureShared.text,name:window.fixtureShared.files[0].name,type:window.fixtureShared.files[0].type,size:window.fixtureShared.files[0].size}));
-    assert(shared.name==='mlfc-season-awards-invitation.png' && shared.type==='image/png' && shared.size>1000,'Native share includes PNG file');
+    assert(shared.name==='mlsc-season-awards-invitation.png' && shared.type==='image/png' && shared.size>1000,'Native share includes PNG file');
     assert(shared.text.includes('Players’ player') && shared.text.includes('21 Dec 2099') && shared.text.includes('#/awards?seasonId=fixture-awards'),'Image caption retains categories, dates and clickable link');
     const invitationDownload=page.waitForEvent('download');
     await votingShare.getByRole('link',{name:'Download image',exact:true}).click();
     const invitation=await invitationDownload;
-    assert(invitation.suggestedFilename()==='mlfc-season-awards-invitation.png','Invitation PNG can be downloaded');
+    assert(invitation.suggestedFilename()==='mlsc-season-awards-invitation.png','Invitation PNG can be downloaded');
     await invitation.saveAs('output/playwright/awards-invitation.png');
     for(const width of [320,390,1280]) {
       await page.setViewportSize({width,height:844});
@@ -179,7 +179,7 @@ async (page) => {
     await page.keyboard.press('Escape');
     await page.waitForFunction(()=>document.activeElement?.matches('[data-share-voting]'));
     const originalAwards=awards,originalSeasonName=season.name;
-    season.name='Manor Lakes Football Club summer season community football awards 2099–2100';
+    season.name='Manor Lakes Soccer Club summer season community soccer awards 2099–2100';
     awards=Array.from({length:10},(_,i)=>award(`long-${i}`,i===0?'W'.repeat(80):`Community award for outstanding commitment and contribution to the club ${i+1}`));
     await page.evaluate(()=>{window.fixtureDrawnBounds=[];});
     await main.locator('[data-share-voting]').click();
@@ -230,7 +230,7 @@ async (page) => {
     const downloadPromise=page.waitForEvent('download');
     await share.getByText('Download image',{exact:true}).click();
     const download=await downloadPromise;
-    assert(download.suggestedFilename()==='mlfc-awards-voting.png','PNG download available');
+    assert(download.suggestedFilename()==='mlsc-awards-voting.png','PNG download available');
     await download.saveAs('output/playwright/awards-voter-image.png');
     await page.screenshot({path:'output/playwright/awards-share-phone.png'});
     await page.keyboard.press('Escape');

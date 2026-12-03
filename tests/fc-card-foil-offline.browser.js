@@ -12,10 +12,22 @@ async page => {
     });
     await fixture.waitForFunction(() => !!navigator.serviceWorker.controller);
     await context.setOffline(true);
+    await fixture.goto('http://127.0.0.1:4173/#/login');
     return await fixture.evaluate(async build => {
+      if (document.title !== 'Manor Lakes Soccer Club' || document.querySelector('meta[name="apple-mobile-web-app-title"]')?.content !== 'MLSC') {
+        throw new Error('Offline app shell should display the new club name');
+      }
       const {fcCardSvg, drawFcCard} = await import('/src/ui/fc_card.js');
       const {cardEdition} = await import('/src/ui/fc_card_editions.js');
       const cache = await caches.open('mlfc-static-' + build);
+      const manifest = await (await fetch('/manifest.json?v=' + build)).json();
+      if (manifest.name !== 'Manor Lakes Soccer Club' || manifest.short_name !== 'MLSC' || manifest.id !== '/') {
+        throw new Error('Offline manifest should display MLSC and keep the installed app identity');
+      }
+      const {displayClubName} = await import('/src/club.js');
+      if (displayClubName('MLFC vs Manor Lakes Football Club') !== 'MLSC vs Manor Lakes Soccer Club') {
+        throw new Error('Offline display should rebrand legacy fixtures');
+      }
       for (const [kind, name] of [['BALLONDOR','Ballon d’Or'], ['goals','Golden Boot'], ['CUSTOM','Fair Play'], ['CUSTOM','Volunteer of the Year'], ['match','Player of the Match']]) {
         const card = {honours:{awards:kind === 'match' ? [] : [{kind,name,publishedAt:'2026-06-02T01:00:00Z'}], potmWins:1}};
         const edition = cardEdition(card);
@@ -47,7 +59,7 @@ async page => {
           if (difference / (plain.length * .75) < 12) throw new Error(name + ' exported without visible foil');
         } finally { URL.revokeObjectURL(url); }
       }
-      return 'PASS: all four materials cached and visibly rendered into transparent PNG canvases offline, including a custom award.';
+      return 'PASS: new install name, legacy fixture branding and all four materials cached and visibly rendered into transparent PNG canvases offline, including a custom award.';
     }, build);
   } finally { await context.close(); }
 }

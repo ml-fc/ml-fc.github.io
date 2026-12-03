@@ -1,3 +1,4 @@
+import { displayClubName } from "../club.js";
 import { matchGroundHtml, matchGroundText, groundValidation } from "../ui/match_ground.js";
 import { returnTo, backIcon } from '../ui/navigation.js';
 import { openSeasonAwards } from '../ui/awards.js';
@@ -126,13 +127,13 @@ function now() { return Date.now(); }
 async function leadersBoardFile(payload){
   const cards=payload.cards||[],cols=5,rows=Math.max(1,Math.ceil(cards.length/cols)),cardW=960,cardH=1220,gap=55,pad=110,header=250;
   const canvas=document.createElement("canvas");canvas.width=pad*2+cols*cardW+(cols-1)*gap;canvas.height=header+pad+rows*cardH+(rows-1)*gap;const c=canvas.getContext("2d");
-  c.fillStyle="#061827";c.fillRect(0,0,canvas.width,canvas.height);c.fillStyle="#f0d473";c.font="400 104px Impact, Arial Narrow, sans-serif";c.fillText("MLFC SEASON LEADERS",pad,125);c.fillStyle="#b8dcec";c.font="700 42px Arial";c.fillText(`${payload.season?.name||"Season"} · TOP ${cards.length} RATED PLAYERS`,pad,190);
+  c.fillStyle="#061827";c.fillRect(0,0,canvas.width,canvas.height);c.fillStyle="#f0d473";c.font="400 104px Impact, Arial Narrow, sans-serif";c.fillText("MLSC SEASON LEADERS",pad,125);c.fillStyle="#b8dcec";c.font="700 42px Arial";c.fillText(`${payload.season?.name||"Season"} · TOP ${cards.length} RATED PLAYERS`,pad,190);
   for(let index=0;index<cards.length;index++){
     const item=cards[index],card=item.card||{},x=pad+(index%cols)*(cardW+gap),y=header+Math.floor(index/cols)*(cardH+gap);
     await drawFcCard(c,card,item.playerName,x,y,cardW,1200);
     c.textAlign="center";c.fillStyle="#f0d473";c.font="700 24px Arial";c.fillText(`#${index+1} · ${Number(item.avgRating||0).toFixed(2)} AVG · ${Number(item.matchesRated||0)} RATED`,x+cardW/2,y+1220);c.textAlign="left";
   }
-  const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));return blob?new File([blob],`mlfc-${String(payload.season?.name||"season").toLowerCase().replace(/[^a-z0-9]+/g,"-")}-top-20.png`,{type:"image/png"}):null;
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));return blob?new File([blob],`mlsc-${String(payload.season?.name||"season").toLowerCase().replace(/[^a-z0-9]+/g,"-")}-top-20.png`,{type:"image/png"}):null;
 }
 
 async function shareLeaders(root,button){
@@ -148,18 +149,18 @@ async function shareLeaders(root,button){
       try{
         await navigator.share(shareData);
         PENDING_LEADERS_SHARE=null;
-        button.textContent="Share top 20 FC Cards";
+        button.textContent="Share top 20 player cards";
       }catch(error){
         if(error?.name!=="AbortError"){
           downloadLeadersFile(shareData.files[0]);
           PENDING_LEADERS_SHARE=null;
-          button.textContent="Share top 20 FC Cards";
+          button.textContent="Share top 20 player cards";
         }
       }
     }else{
       downloadLeadersFile(shareData.files[0]);
       PENDING_LEADERS_SHARE=null;
-      button.textContent="Share top 20 FC Cards";
+      button.textContent="Share top 20 player cards";
     }
     return;
   }
@@ -171,8 +172,8 @@ async function shareLeaders(root,button){
     if(!payload.cards?.length)throw new Error("No rated players in this season yet.");
     const file=await leadersBoardFile(payload);
     if(!file)throw new Error("Could not create the image");
-    const text=`⚽ MLFC ${payload.season.name} · Top ${payload.cards.length} rated players`;
-    const shareData={title:"MLFC season leaders",text,files:[file]};
+    const text=`⚽ MLSC ${payload.season.name} · Top ${payload.cards.length} rated players`;
+    const shareData={title:"MLSC season leaders",text,files:[file]};
     if(navigator.share&&navigator.canShare?.(shareData)){
       PENDING_LEADERS_SHARE={seasonId,shareData};
       toastInfo("Image ready — tap Share again.");
@@ -283,7 +284,7 @@ function streamDeskHtml(match) {
   const videoId = streamVideoId(match);
   const configured = Boolean(videoId);
   const live = status === "LIVE";
-  const statusLabel = live ? "Live on MLFC" : status === "READY" ? "Ready to go live" : status === "ENDED" ? "Replay available" : "Not configured";
+  const statusLabel = live ? "Live on MLSC" : status === "READY" ? "Ready to go live" : status === "ENDED" ? "Replay available" : "Not configured";
   const watchUrl = configured ? `https://www.youtube.com/watch?v=${videoId}` : "";
   const streamVersion = encodeURIComponent(String(match?.streamUpdatedAt || videoId));
   const embedUrl = configured ? `https://www.youtube-nocookie.com/embed/${videoId}?playsinline=1&rel=0&mlfc=${streamVersion}` : "";
@@ -299,15 +300,15 @@ function streamDeskHtml(match) {
           ? `<strong>${live ? "Players can now see the LIVE banner." : status === "ENDED" ? "The match page is showing this video as a replay." : "The player is already waiting at the top of the match page."}</strong><p>${live ? "When the YouTube broadcast finishes, stop the live display here so the home banner disappears." : "Start the broadcast in YouTube, then mark it live here. YouTube itself remains controlled in YouTube."}</p>`
           : `<strong>Prepare the stream in three steps</strong><ol><li>Create the broadcast in YouTube and set visibility to <b>Unlisted</b>.</li><li>Copy the public watch link—not the stream key or Studio URL.</li><li>Paste it below and save.</li></ol>`}
       </div>
-      ${live ? `<div class="streamDesk__link"><span>YouTube video</span><code>${escapeHtml(videoId)}</code></div>` : `<div class="field streamDesk__field"><label class="field__label" for="youtubeStreamUrl">YouTube watch link</label><input class="input" id="youtubeStreamUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…" value="${watchUrl}" aria-describedby="streamDeskHelp" /><div class="field__help" id="streamDeskHelp">Only the public video ID is stored. MLFC never receives the YouTube login or stream key.</div></div>`}
+      ${live ? `<div class="streamDesk__link"><span>YouTube video</span><code>${escapeHtml(videoId)}</code></div>` : `<div class="field streamDesk__field"><label class="field__label" for="youtubeStreamUrl">YouTube watch link</label><input class="input" id="youtubeStreamUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…" value="${watchUrl}" aria-describedby="streamDeskHelp" /><div class="field__help" id="streamDeskHelp">Only the public video ID is stored. MLSC never receives the YouTube login or stream key.</div></div>`}
       <div class="streamDesk__actions">
         ${!configured ? `<button class="btn primary" id="saveStream" type="button">Save stream</button>` : ""}
         ${configured && !live ? `<button class="btn primary" id="startStream" type="button">${status === "ENDED" ? "Save new link & go live" : "Save link & start live"}</button><button class="btn gray" id="saveStream" type="button">Save link only</button>` : ""}
-        ${live ? `<button class="btn danger" id="stopStream" type="button">Stop live on MLFC</button>` : ""}
+        ${live ? `<button class="btn danger" id="stopStream" type="button">Stop live on MLSC</button>` : ""}
         ${configured && !live ? `<button class="btn dangerGhost" id="removeStream" type="button">Remove stream</button>` : ""}
       </div>
       <div class="field__message" id="streamDeskMessage" role="status" aria-live="polite"></div>
-      <p class="streamDesk__controlNote"><b>Important:</b> these controls change what appears in MLFC. Start or end the actual camera broadcast in YouTube.</p>
+      <p class="streamDesk__controlNote"><b>Important:</b> these controls change what appears in MLSC. Start or end the actual camera broadcast in YouTube.</p>
     </div>
   </section>`;
 }
@@ -340,14 +341,14 @@ function teamSheetHtml(teamName, players, captain = "", tone = "blue") {
 }
 
 function teamSheetShareText(match, when, homeName, homePlayers, awayName = "", awayPlayers = [], positions = {}, captains = []) {
-  const lines = ["📋 *MANOR LAKES FC · DIGITAL TEAM SHEET*", "", `⚽ *${match.title}*`, `🗓️ ${when}`, matchGroundText(match), ""].filter(Boolean);
+  const lines = ["📋 *MANOR LAKES SC · DIGITAL TEAM SHEET*", "", `⚽ *${displayClubName(match.title)}*`, `🗓️ ${when}`, matchGroundText(match), ""].filter(Boolean);
   lines.push(`🔵 *${homeName.toUpperCase()}*`);
   (homePlayers.length ? homePlayers : ["Squad to be confirmed"]).forEach((player, index) => lines.push(`${index + 1}. ${player}`));
   if (awayName) {
     lines.push("", `🟠 *${awayName.toUpperCase()}*`);
     (awayPlayers.length ? awayPlayers : ["Squad to be confirmed"]).forEach((player, index) => lines.push(`${index + 1}. ${player}`));
   }
-  lines.push("", `Open match: ${matchLink(match.publicCode)}`, "", "Shared by the Manor Lakes FC club desk.");
+  lines.push("", `Open match: ${matchLink(match.publicCode)}`, "", "Shared by the Manor Lakes SC club desk.");
   return lines.join("\n");
 }
 
@@ -499,10 +500,10 @@ async function teamSheetImageFile(match, when, homeName, homePlayers, awayName =
 
   context.fillStyle = weeklyTheme?.accent || "#72d7fa";
   context.font = "900 24px Arial";
-  context.fillText("MANOR LAKES FC · DIGITAL TEAM SHEET", 70, 80);
+  context.fillText("MANOR LAKES SC · DIGITAL TEAM SHEET", 70, 80);
   context.fillStyle = "#ffffff";
   context.font = "900 58px Arial";
-  const titleLines = wrapCanvasText(context, match.title, 900).slice(0, 2);
+  const titleLines = wrapCanvasText(context, displayClubName(match.title), 900).slice(0, 2);
   titleLines.forEach((line, index) => context.fillText(line.toUpperCase(), 70, 155 + index * 64));
   context.fillStyle = "#bed2dc";
   context.font = "700 25px Arial";
@@ -605,10 +606,10 @@ async function teamSheetImageFile(match, when, homeName, homePlayers, awayName =
   }
   context.fillStyle = "#bed2dc";
   context.font = "700 22px Arial";
-  context.fillText("Shared by the Manor Lakes FC club desk", 70, balance ? 1680 : 1515);
+  context.fillText("Shared by the Manor Lakes SC club desk", 70, balance ? 1680 : 1515);
 
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-  return blob ? new File([blob], `mlfc-team-sheet-${match.publicCode}.png`, { type: "image/png" }) : null;
+  return blob ? new File([blob], `mlsc-team-sheet-${match.publicCode}.png`, { type: "image/png" }) : null;
 }
 
 async function shareTeamSheet(match, when, homeName, homePlayers, awayName = "", awayPlayers = [], positions = {}, captains = [], photos = {}, balance = null) {
@@ -616,8 +617,8 @@ async function shareTeamSheet(match, when, homeName, homePlayers, awayName = "",
   if (!file) throw new Error("Could not create team sheet image");
   if (file && navigator.share && navigator.canShare?.({ files: [file] })) {
     const balanceText = balance ? `\n⚖️ ${Number(balance.balancePercent || 0)}% balanced · ${homeName} ${Number(balance.blueStrength || 0).toFixed(1)} / ${awayName} ${Number(balance.orangeStrength || 0).toFixed(1)}\nConsidered: recent ratings, goals, assists and past team combinations\n` : "";
-    const caption = `⚽ ${match.title}\n🗓️ ${when}${balanceText}\nView match: ${matchLink(match.publicCode)}`;
-    await navigator.share({ title: `${match.title} team sheet`, text: caption, files: [file] });
+    const caption = `⚽ ${displayClubName(match.title)}\n🗓️ ${when}${balanceText}\nView match: ${matchLink(match.publicCode)}`;
+    await navigator.share({ title: `${displayClubName(match.title)} team sheet`, text: caption, files: [file] });
     return "image";
   }
   const url=URL.createObjectURL(file);
@@ -658,11 +659,11 @@ async function multiplePotmImageFile(match, when, players, voteCount) {
   drawPotmCelebration(context, 1080, canvasHeight);
 
   context.fillStyle = "#72d7fa"; context.font = "900 28px Arial";
-  context.fillText("MANOR LAKES FC", 60, 72);
+  context.fillText("MANOR LAKES SC", 60, 72);
   context.fillStyle = "#ffffff"; context.font = "900 54px Arial";
   context.fillText("🏆 PLAYERS OF THE MATCH 🏆", 60, 145);
   context.fillStyle = "#bed2dc"; context.font = "700 25px Arial";
-  context.fillText(`${match.title} · ${when}`, 60, 205, 950);
+  context.fillText(`${displayClubName(match.title)} · ${when}`, 60, 205, 950);
   context.fillStyle = "#ffe16a"; context.font = "900 22px Arial";
   context.fillText("🎉  SHARED GLORY  ·  CHOSEN BY THE PLAYERS  🎉", 60, 246, 950);
 
@@ -716,12 +717,12 @@ async function multiplePotmImageFile(match, when, players, voteCount) {
   });
 
   context.fillStyle = "#ffffff"; context.font = "900 34px Arial"; context.textAlign = "center";
-  context.fillText(`${match.teamHomeName || "Home"} ${match.scoreHome} – ${match.scoreAway} ${match.teamAwayName || "Away"}`, 540, canvasHeight - 100, 940);
+  context.fillText(`${displayClubName(match.teamHomeName || "Home")} ${match.scoreHome} – ${match.scoreAway} ${displayClubName(match.teamAwayName || "Away")}`, 540, canvasHeight - 100, 940);
   context.fillStyle = "#bed2dc"; context.font = "700 22px Arial";
-  context.fillText("Voted by the players · Manor Lakes FC", 540, canvasHeight - 45);
+  context.fillText("Voted by the players · Manor Lakes SC", 540, canvasHeight - 45);
   context.textAlign = "left";
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-  return blob ? new File([blob], `mlfc-potm-${match.publicCode}.png`, { type: "image/png" }) : null;
+  return blob ? new File([blob], `mlsc-potm-${match.publicCode}.png`, { type: "image/png" }) : null;
 }
 
 async function potmImageFile(match, when, players, voteCount) {
@@ -750,7 +751,7 @@ async function potmImageFile(match, when, players, voteCount) {
   }
   context.restore(); context.strokeStyle="#ffe16a"; context.lineWidth=12; context.beginPath(); context.arc(835,315,205,0,Math.PI*2); context.stroke();
   context.fillStyle="#72d7fa"; context.font="900 28px Arial";
-  context.fillText("MANOR LAKES FC",70,90);
+  context.fillText("MANOR LAKES SC",70,90);
   context.fillStyle="#ffffff"; context.font="900 48px Arial";
   context.fillText("PLAYER OF THE MATCH",70,175);
   context.fillStyle="#ffe16a"; context.font="900 150px Arial";
@@ -758,7 +759,7 @@ async function potmImageFile(match, when, players, voteCount) {
   context.fillStyle="#ffffff"; context.font="900 76px Arial";
   wrapCanvasText(context,player.playerName,900).slice(0,2).forEach((line,index)=>context.fillText(line,70,510+index*82));
   context.fillStyle="#bed2dc"; context.font="700 28px Arial";
-  context.fillText(`${match.title} · ${when}`,70,705);
+  context.fillText(`${displayClubName(match.title)} · ${when}`,70,705);
   const stats=[
     [String(voteCount),`🗳️ ${voteCount===1?"VOTE":"VOTES"}`],
     [String(Number(player.goals||0)),"🥾 GOALS"],
@@ -772,11 +773,11 @@ async function potmImageFile(match, when, players, voteCount) {
     context.fillStyle="#72d7fa"; context.font="900 26px Arial"; context.fillText(label,x+22,952);
   });
   context.fillStyle="#ffffff"; context.font="900 38px Arial";
-  context.fillText(`${match.teamHomeName || "Home"} ${match.scoreHome} – ${match.scoreAway} ${match.teamAwayName || "Away"}`,70,1090);
+  context.fillText(`${displayClubName(match.teamHomeName || "Home")} ${match.scoreHome} – ${match.scoreAway} ${displayClubName(match.teamAwayName || "Away")}`,70,1090);
   context.fillStyle="#bed2dc"; context.font="700 24px Arial";
-  context.fillText("Voted by the players · Manor Lakes FC",70,1270);
+  context.fillText("Voted by the players · Manor Lakes SC",70,1270);
   const blob=await new Promise((resolve)=>canvas.toBlob(resolve,"image/png"));
-  return blob ? new File([blob],`mlfc-potm-${match.publicCode}.png`,{type:"image/png"}) : null;
+  return blob ? new File([blob],`mlsc-potm-${match.publicCode}.png`,{type:"image/png"}) : null;
 }
 
 async function sharePotm(match, when, players, voteCount) {
@@ -788,7 +789,7 @@ async function sharePotm(match, when, players, voteCount) {
   const statLines=winners.map((player)=>`• ${player.playerName} — ${Number(player.goals||0)} goals · ${Number(player.assists||0)} assists · ${Number(player.ratingCount||0)?Number(player.rating).toFixed(1):"—"} rating`).join("\n");
   const caption=`🏆 ${winners.length===1?"Player":"Players"} of the Match: ${namesLabel}\n${voteCount} vote${voteCount===1?"":"s"}${winners.length>1?" each":""}\n${statLines}\n\n${matchLink(match.publicCode)}`;
   if (navigator.share && navigator.canShare?.({files:[file]})) {
-    await navigator.share({title:`${match.title} · ${winners.length===1?"Player":"Players"} of the Match`,text:caption,files:[file]});
+    await navigator.share({title:`${displayClubName(match.title)} · ${winners.length===1?"Player":"Players"} of the Match`,text:caption,files:[file]});
     return "image";
   }
   const url=URL.createObjectURL(file); const link=document.createElement("a");
@@ -821,10 +822,10 @@ async function votingParticipationImageFile(match, voted, pending) {
   context.beginPath(); context.arc(930, 170, 240, 0, Math.PI * 2); context.stroke();
   context.fillStyle = "#72d7fa";
   context.font = "900 25px Arial";
-  context.fillText("MANOR LAKES FC · POTM VOTING", 60, 70);
+  context.fillText("MANOR LAKES SC · POTM VOTING", 60, 70);
   context.fillStyle = "#ffffff";
   context.font = "900 52px Arial";
-  wrapCanvasText(context, match.title || "Match voting", 900).slice(0, 2).forEach((line, index) => context.fillText(line.toUpperCase(), 60, 145 + index * 58));
+  wrapCanvasText(context, displayClubName(match.title || "Match voting"), 900).slice(0, 2).forEach((line, index) => context.fillText(line.toUpperCase(), 60, 145 + index * 58));
   context.fillStyle = "#bed2dc";
   context.font = "700 24px Arial";
   context.fillText(`${voted.length} of ${voted.length + pending.length} players voted`, 60, 285);
@@ -879,16 +880,16 @@ async function votingParticipationImageFile(match, voted, pending) {
   context.font = "700 20px Arial";
   context.fillText("Participation status · Individual votes remain private", 60, canvasHeight - 45);
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-  return blob ? new File([blob], `mlfc-potm-voting-${match.publicCode}.png`, { type: "image/png" }) : null;
+  return blob ? new File([blob], `mlsc-potm-voting-${match.publicCode}.png`, { type: "image/png" }) : null;
 }
 
 async function shareVotingParticipation(match, voted, pending) {
   const file = await votingParticipationImageFile(match, voted, pending);
   if (!file) throw new Error("Could not create voting participation image");
   const votingUrl = `${matchLink(match.publicCode)}&focus=potm`;
-  const caption = `🏆 POTM voting is open for ${match.title || "our match"}.\n${voted.length} of ${voted.length + pending.length} players have voted.\n\nTap to vote:\n${votingUrl}`;
+  const caption = `🏆 POTM voting is open for ${displayClubName(match.title || "our match")}.\n${voted.length} of ${voted.length + pending.length} players have voted.\n\nTap to vote:\n${votingUrl}`;
   if (navigator.share && navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ title: `${match.title} · POTM voting`, text: caption, files: [file] });
+    await navigator.share({ title: `${displayClubName(match.title)} · POTM voting`, text: caption, files: [file] });
     return "image";
   }
   const url = URL.createObjectURL(file);
@@ -1120,7 +1121,7 @@ function renderLogin(root) {
         <button id="login" class="btn primary">Login</button>
         <button id="clear" class="btn gray">Clear key</button>
       </div>
-      <button class="btn whatsappBtn" id="shareSeasonLeaders" type="button" style="margin-top:10px">Share top 20 FC Cards</button>
+      <button class="btn whatsappBtn" id="shareSeasonLeaders" type="button" style="margin-top:10px">Share top 20 player cards</button>
       <div id="msg" class="field__message" role="status" aria-live="polite"></div>
     </details>
   `;
@@ -1225,7 +1226,7 @@ function matchRowHtml(m, view) {
     <article class="adminMatchRow adminMatchRow--${progressTone}">
       <div class="adminMatchRow__head">
         <div class="adminMatchRow__main">
-          <div class="adminMatchRow__title">${escapeHtml(m.title)}</div>
+          <div class="adminMatchRow__title">${escapeHtml(displayClubName(m.title))}</div>
           <div class="adminMatchRow__meta">${escapeHtml(when)}<span aria-hidden="true">·</span>${escapeHtml(m.type)}</div>
           <div class="adminMatchRow__progress"><span aria-hidden="true"></span>${escapeHtml(progress)}</div>
         </div>
@@ -1240,7 +1241,7 @@ function matchRowHtml(m, view) {
         <button class="btn gray" data-score="${escapeHtml(m.publicCode)}" ${isEditLocked || !hasStarted ? "disabled" : ""} title="${hasStarted ? "" : "Available after kick-off"}">Score & ratings</button>
       </div>
       ${isEditLocked ? '<p class="field__help">Read-only match. Unlock match to edit.</p>' : !hasStarted ? '<p class="field__help">Scoring and voting become available after kick-off.</p>' : ""}
-      ${view === "open" ? '<div class="adminOpenActions">' : `<details class="adminMoreActions"><summary>More actions<span class="visuallyHidden"> for ${escapeHtml(m.title)}</span></summary>`}
+      ${view === "open" ? '<div class="adminOpenActions">' : `<details class="adminMoreActions"><summary>More actions<span class="visuallyHidden"> for ${escapeHtml(displayClubName(m.title))}</span></summary>`}
         <div class="adminMatchRow__actions">
         <button class="btn ${stream === "LIVE" ? "streamLiveButton" : "gray"}" data-stream="${escapeHtml(m.publicCode)}">${stream === "LIVE" ? "Streaming" : stream === "READY" ? "Stream ready" : stream === "ENDED" ? "Replay" : "Stream"}</button>
         ${(!isCompleted && !locked) || potmVotingStarted ? `<button class="btn ${potmVotingClosed ? "whatsappBtn" : hasStarted ? "good" : "gray"}" data-manage-voting="${escapeHtml(m.matchId)}" ${potmVotingStarted || (hasStarted && !isEditLocked) ? "" : "disabled"} title="${potmVotingClosed ? "View and share the POTM result" : hasStarted ? "Manage POTM voting" : "Available after kick-off"}">${potmVotingClosed ? "POTM result" : potmVotingStarted ? "Manage voting" : "Voting"}</button>` : ""}
@@ -1290,7 +1291,7 @@ function renderAdminShell(root, view) {
       <button class="btn primary" id="openSeasonForm" type="button" aria-expanded="false" aria-controls="seasonForm">Create season</button>
       <div class="row seasonActions" style="margin-top:12px;gap:10px;flex-wrap:wrap">
         <button class="btn primary seasonAwardsButton" id="seasonAwards" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v6a4 4 0 0 1-8 0V3Z"/><path d="M8 5H5v3a4 4 0 0 0 4 4m7-7h3v3a4 4 0 0 1-4 4M12 13v5m-4 3h8m-7-3h6v3"/></svg><span>Awards</span></button>
-        <button class="btn whatsappBtn" id="shareSeasonLeaders" type="button">Share top 20 FC Cards</button>
+        <button class="btn whatsappBtn" id="shareSeasonLeaders" type="button">Share top 20 player cards</button>
       </div>
 
       <div id="seasonForm" hidden>
@@ -1908,13 +1909,13 @@ function bindCreateMatch(root) {
   };
   const syncType = (defaults = false) => {
     const opponent = root.querySelector("#type").value === "OPPONENT";
+    if (opponent || defaults) root.querySelector("#teamHomeName").value = opponent ? "MLSC" : "Blue";
     if (defaults) {
       root.querySelector("#availabilityLimit").value = opponent ? 11 : 22;
-      root.querySelector("#teamHomeName").value = opponent ? "MLFC" : "Blue";
       root.querySelector("#teamAwayName").value = opponent ? "Opponent" : "Orange";
     }
     for (const id of ["teamHomeName", "teamAwayName"]) root.querySelector(`#${id}`).disabled = opponent;
-    root.querySelector("#teamNamesHelp").textContent = opponent ? "Opponent fixtures use MLFC and Opponent." : "Choose the internal team names shown across scores, teams and results.";
+    root.querySelector("#teamNamesHelp").textContent = opponent ? "Opponent fixtures use MLSC and Opponent." : "Choose the internal team names shown across scores, teams and results.";
   };
   const reset = () => {
     const defaults = { title: "", date: "", time: "19:00", type: "INTERNAL", groundName: "", groundUrl: "", teamHomeName: "Blue", teamAwayName: "Orange", availabilityLimit: "22" };
@@ -2339,7 +2340,7 @@ async function openVotingManager(root, view, match) {
   const resultLocked = isTrueFlag(detail.match?.ratingsLocked) || matchStatus === "CLOSED" || matchStatus === "COMPLETED";
   const canAdminSelect = started && !resultLocked && voteCount === 0 && candidates.length > 0;
   dialog.innerHTML = `<div class="adminVotingDialog__panel">
-    <header><div><div class="stepEyebrow">Player of the Match</div><div class="h1">${escapeHtml(match.title || "Voting")}</div><div class="small">${started ? `${voted.length} of ${voted.length + pending.length} players voted` : "Ready to open voting"}</div></div><button class="adminVotingDialog__close" type="button" aria-label="Close">×</button></header>
+    <header><div><div class="stepEyebrow">Player of the Match</div><div class="h1">${escapeHtml(displayClubName(match.title || "Voting"))}</div><div class="small">${started ? `${voted.length} of ${voted.length + pending.length} players voted` : "Ready to open voting"}</div></div><button class="adminVotingDialog__close" type="button" aria-label="Close">×</button></header>
     ${started ? `<div class="potmParticipation">
       <section><header><b>Voted</b><span>${voted.length}</span></header><div class="potmParticipation__players">${voted.length ? voted.map((row) => `<span class="potmParticipation__player potmParticipation__player--done"><i aria-hidden="true">✓</i>${escapeHtml(row.playerName)}<small>${escapeHtml(row.team || "")}</small></span>`).join("") : `<span class="small">No votes yet.</span>`}</div></section>
       <section><header><b>Not voted</b><span>${pending.length}</span></header><div class="potmParticipation__players">${pending.length ? pending.map((row) => `<span class="potmParticipation__player"><i aria-hidden="true">!</i>${escapeHtml(row.playerName)}<small>${escapeHtml(row.team || "")}</small></span>`).join("") : `<span class="small">Everyone has voted.</span>`}</div></section>
@@ -2413,7 +2414,7 @@ async function openVotingManager(root, view, match) {
     }
   });
   dialog.querySelector("[data-vote-close]")?.addEventListener("click", async (event) => {
-    if (!confirm(`Close POTM voting for “${match.title}”? Votes will be final.`)) return;
+    if (!confirm(`Close POTM voting for “${displayClubName(match.title)}”? Votes will be final.`)) return;
     const button = event.currentTarget;
     setDisabled(button, true, "Closing…");
     const out = await API.adminClosePotmVoting(match.matchId);
@@ -2435,7 +2436,7 @@ async function openVotingManager(root, view, match) {
     }
   });
   dialog.querySelector("[data-vote-reopen]")?.addEventListener("click", async (event) => {
-    if (!confirm(`Reopen POTM voting for “${match.title}”? Existing votes will be kept and players can vote again.`)) return;
+    if (!confirm(`Reopen POTM voting for “${displayClubName(match.title)}”? Existing votes will be kept and players can vote again.`)) return;
     const button = event.currentTarget;
     setDisabled(button, true, "Reopening…");
     const out = await API.adminReopenPotmVoting(match.matchId);
@@ -2445,7 +2446,7 @@ async function openVotingManager(root, view, match) {
     refreshList();
   });
   dialog.querySelector("[data-vote-cancel]")?.addEventListener("click", async (event) => {
-    if (!confirm(`Cancel POTM voting for “${match.title}”? Votes already cast will be removed.`)) return;
+    if (!confirm(`Cancel POTM voting for “${displayClubName(match.title)}”? Votes already cast will be removed.`)) return;
     const button = event.currentTarget;
     setDisabled(button, true, "Cancelling…");
     const out = await API.adminCancelPotmVoting(match.matchId);
@@ -2503,7 +2504,7 @@ function wireStreamControls(container, match, onUpdated) {
       const notice = command === "SAVE"
         ? "Stream saved. The YouTube player is now on the match page."
         : command === "START"
-          ? "Live on MLFC. The home banner is now visible."
+          ? "Live on MLSC. The home banner is now visible."
           : command === "STOP"
             ? "Live display stopped. The player remains as a replay."
             : "Stream removed from this match.";
@@ -2520,7 +2521,7 @@ function wireStreamControls(container, match, onUpdated) {
   container.querySelector("#saveStream")?.addEventListener("click", (event) => updateStream("SAVE", event.currentTarget, "Saving…"));
   container.querySelector("#startStream")?.addEventListener("click", (event) => updateStream("START", event.currentTarget, "Starting…"));
   container.querySelector("#stopStream")?.addEventListener("click", (event) => {
-    if (!confirm("Stop showing this match as LIVE in MLFC?\n\nThis does not end the camera broadcast in YouTube. The video will remain on the match page as a replay.")) return;
+    if (!confirm("Stop showing this match as LIVE in MLSC?\n\nThis does not end the camera broadcast in YouTube. The video will remain on the match page as a replay.")) return;
     updateStream("STOP", event.currentTarget, "Stopping…");
   });
   container.querySelector("#removeStream")?.addEventListener("click", (event) => {
@@ -2532,7 +2533,7 @@ function wireStreamControls(container, match, onUpdated) {
 async function openStreamManager(root, view, match) {
   const dialog = document.createElement("dialog");
   dialog.className = "adminStreamDialog";
-  dialog.setAttribute("aria-label", `Stream settings for ${match.title || "match"}`);
+  dialog.setAttribute("aria-label", `Stream settings for ${displayClubName(match.title || "match")}`);
   dialog.innerHTML = `<div class="adminStreamDialog__loading">Loading stream settings…</div>`;
   document.body.appendChild(dialog);
   dialog.showModal();
@@ -2551,7 +2552,7 @@ async function openStreamManager(root, view, match) {
   const render = (nextMatch) => {
     current = nextMatch;
     dialog.innerHTML = `<div class="adminStreamDialog__panel">
-      <header><div><div class="stepEyebrow">${escapeHtml(current.title || "Match")}</div><div class="h1">Stream controls</div></div><button class="adminStreamDialog__close" type="button" aria-label="Close stream controls">×</button></header>
+      <header><div><div class="stepEyebrow">${escapeHtml(displayClubName(current.title || "Match"))}</div><div class="h1">Stream controls</div></div><button class="adminStreamDialog__close" type="button" aria-label="Close stream controls">×</button></header>
       ${streamDeskHtml(current)}
     </div>`;
     dialog.querySelector(".adminStreamDialog__close")?.addEventListener("click", () => dialog.close());
@@ -2619,7 +2620,7 @@ function bindListButtons(root, view) {
         if (match) openVotingManager(root, view, match).catch(() => {});
         return;
       }
-      if (!confirm(`Complete “${match?.title || "this match"}”?\n\nThis will close POTM voting immediately. Teams, availability, scores and ratings will become read-only and the final result will be published.`)) return;
+      if (!confirm(`Complete “${displayClubName(match?.title || "this match")}”?\n\nThis will close POTM voting immediately. Teams, availability, scores and ratings will become read-only and the final result will be published.`)) return;
       setDisabled(btn, true, "Locking…");
 
       const out = await API.adminLockRatings(matchId);
@@ -2748,8 +2749,8 @@ function renderManageUI(root, data, routeToken, { fromCache = true, prevView = "
   const potmPending = Array.isArray(potmAdminStatus.pending) ? potmAdminStatus.pending : [];
 
   const type = String(m.type || "").toUpperCase();
-  const homeTeamName = String(m.teamHomeName || (type === "OPPONENT" ? "MLFC" : "Blue"));
-  const awayTeamName = String(m.teamAwayName || (type === "OPPONENT" ? "Opponent" : "Orange"));
+  const homeTeamName = displayClubName(m.teamHomeName || (type === "OPPONENT" ? "MLSC" : "Blue"));
+  const awayTeamName = displayClubName(m.teamAwayName || (type === "OPPONENT" ? "Opponent" : "Orange"));
   const availability = data.availability || [];
   const yesPlayers = uniqueSorted(availability
     .filter(a => String(a.availability).toUpperCase() === "YES")
@@ -2847,7 +2848,7 @@ function renderManageUI(root, data, routeToken, { fromCache = true, prevView = "
     .flatMap(row => [[row.playerName, row.photoUrl], [String(row.playerName || "").trim().toLowerCase(), row.photoUrl]]));
 
   const when = formatHumanDateTime(m.date, m.time);
-  const safeTitle = escapeHtml(m.title || "Untitled match");
+  const safeTitle = escapeHtml(displayClubName(m.title || "Untitled match"));
   const safeWhen = escapeHtml(when);
   const phaseLabel = locked ? "Completed" : potmFinal ? "POTM published" : potmStarted ? "Voting open" : hasBothScores ? "Score ready" : availabilityLocked ? "Teams & scoring" : "Availability open";
 
@@ -2886,8 +2887,8 @@ function renderManageUI(root, data, routeToken, { fromCache = true, prevView = "
     <details class="card">
       <summary style="font-weight:950">Team names</summary>
       <div class="formGrid formGrid--two" style="margin-top:12px">
-        <div class="field"><label class="field__label" for="editTeamHomeName">Home team name</label><input class="input" id="editTeamHomeName" maxlength="40" value="${escapeHtml(m.teamHomeName || (type === "OPPONENT" ? "MLFC" : "Blue"))}" ${isEditLocked ? "disabled" : ""} /></div>
-        <div class="field"><label class="field__label" for="editTeamAwayName">Away team name</label><input class="input" id="editTeamAwayName" maxlength="40" value="${escapeHtml(m.teamAwayName || (type === "OPPONENT" ? "Opponent" : "Orange"))}" ${isEditLocked ? "disabled" : ""} /></div>
+        <div class="field"><label class="field__label" for="editTeamHomeName">Home team name</label><input class="input" id="editTeamHomeName" maxlength="40" value="${escapeHtml(homeTeamName)}" ${isEditLocked ? "disabled" : ""} /></div>
+        <div class="field"><label class="field__label" for="editTeamAwayName">Away team name</label><input class="input" id="editTeamAwayName" maxlength="40" value="${escapeHtml(awayTeamName)}" ${isEditLocked ? "disabled" : ""} /></div>
       </div>
       <button class="btn primary" id="saveTeamNames" type="button" ${isEditLocked ? "disabled" : ""}>Save team names</button>
     </details>
@@ -2981,7 +2982,7 @@ function renderManageUI(root, data, routeToken, { fromCache = true, prevView = "
   };
 
   manageArea.querySelector("#shareMatch").onclick = () => {
-    waOpenPrefill([`⚽ *${m.title || "Manor Lakes FC match"}*`, `🗓️ ${when}`, matchGroundText(m), "", `Match link: ${matchLink(m.publicCode)}`].filter(line => line !== "").join("\n"));
+    waOpenPrefill([`⚽ *${displayClubName(m.title || "Manor Lakes SC match")}*`, `🗓️ ${when}`, matchGroundText(m), "", `Match link: ${matchLink(m.publicCode)}`].filter(line => line !== "").join("\n"));
     toastInfo("WhatsApp opened.");
   };
 
@@ -3153,8 +3154,8 @@ function renderManageUI(root, data, routeToken, { fromCache = true, prevView = "
 
     async function saveOpponentField() {
       if (captainEditLocked) return toastWarn("Unlock the match before changing captains.");
-      if (!squad.length) return toastWarn("Select at least one MLFC player before saving.");
-      if (!opponentCaptain) return toastWarn("Select one MLFC captain before saving.");
+      if (!squad.length) return toastWarn("Select at least one MLSC player before saving.");
+      if (!opponentCaptain) return toastWarn("Select one MLSC captain before saving.");
       if (!confirmRosterRemoval(savedOpponent.squad, squad)) return;
       const out = await API.adminSetupOpponent({ matchId:m.matchId, captain:opponentCaptain, mlfcPlayers:squad, positions:positionRows([{team:"MLFC",players:squad}],fieldPositions) });
       if (!out?.ok) return toastError(out?.error || "Team changes could not be saved.");
@@ -3229,11 +3230,11 @@ function renderManageUI(root, data, routeToken, { fromCache = true, prevView = "
     updateOpponentDraft();
 
     manageBody.querySelector("#shareSquad").onclick = async () => {
-      if (!squad.length) return toastWarn("Select the MLFC squad first.");
+      if (!squad.length) return toastWarn("Select the MLSC squad first.");
       const button = manageBody.querySelector("#shareSquad");
       setDisabled(button, true, "Preparing…");
       try {
-        const mode = await shareTeamSheet(m, when, homeTeamName || "MLFC", squad, "", [], fieldPositions, [opponentCaptain], playerPhotos);
+        const mode = await shareTeamSheet(m, when, homeTeamName, squad, "", [], fieldPositions, [opponentCaptain], playerPhotos);
         toastInfo(mode === "image" ? "Choose WhatsApp to share the team-sheet image." : "Field image downloaded. Attach it in WhatsApp to share.");
       } catch (error) {
         if (error?.name !== "AbortError") toastError("Team sheet could not be shared.");
@@ -3246,8 +3247,8 @@ function renderManageUI(root, data, routeToken, { fromCache = true, prevView = "
       const selCaptain = opponentCaptain;
 
       if (opponentIsDirty()) return toastWarn("Save the team-field changes before notifying players.");
-      if (!savedOpponent.squad.length) return toastWarn("Save the MLFC squad before notifying players.");
-      if (!selCaptain) return toastWarn("Select and save one MLFC captain before notifying players.");
+      if (!savedOpponent.squad.length) return toastWarn("Save the MLSC squad before notifying players.");
+      if (!selCaptain) return toastWarn("Select and save one MLSC captain before notifying players.");
 
       setDisabled(btn, true, "Notifying…");
       msg.textContent = "Sending team notification…";

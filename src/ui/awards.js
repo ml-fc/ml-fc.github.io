@@ -96,8 +96,8 @@ async function votingPoster(season,awards) {
     c.save();c.beginPath();c.arc(116,108,44,0,Math.PI*2);c.clip();
     c.drawImage(crest,72,64,88,88);
     c.restore();
-  } catch {c.fillStyle='#091b2b';c.font='bold 24px Arial';c.fillText('MLFC',82,117);}
-  c.fillStyle='#fff';c.font='bold 29px Arial';c.fillText('MANOR LAKES FC',184,99);
+  } catch {c.fillStyle='#091b2b';c.font='bold 24px Arial';c.fillText('MLSC',82,117);}
+  c.fillStyle='#fff';c.font='bold 29px Arial';c.fillText('MANOR LAKES SC',184,99);
   c.fillStyle='#e3bc66';c.font='bold 22px Arial';c.fillText('SEASON AWARDS · VOTING OPEN',184,136);
   // Trophy, with handles and a football-pitch arc, gives the invitation a sporting identity.
   c.save();c.translate(840,252);c.strokeStyle='#e3bc66';c.fillStyle='#e3bc66';c.lineWidth=7;
@@ -124,7 +124,7 @@ async function votingPoster(season,awards) {
   c.fillStyle='#fff';c.font='24px Arial';linkLines.forEach((line,i)=>c.fillText(line,72,y+169+i*32));
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
   if(!blob)throw new Error('Could not create the voting image. Try again.');
-  return new File([blob],'mlfc-season-awards-invitation.png',{type:'image/png'});
+  return new File([blob],'mlsc-season-awards-invitation.png',{type:'image/png'});
 }
 async function shareVoting(data, trigger) {
   const open=data.awards.filter(a=>a.status==='OPEN');
@@ -231,7 +231,7 @@ async function shareWinners(award,season,trigger,allAwards=null) {
   const title=overview?'Share all winners image':'Share winner image';
   const modal=dialog(title,`${award.name} · ${season.name}`,trigger);
   const host=modal.querySelector('.awardsDialog__body');
-  host.innerHTML='<p class="small" role="status">Creating winner image with season FC cards…</p>';
+  host.innerHTML='<p class="small" role="status">Creating winner image with season player cards…</p>';
   const urls=[];
   modal.addEventListener('close',()=>urls.forEach(url=>URL.revokeObjectURL(url)),{once:true});
   try {
@@ -243,7 +243,7 @@ async function shareWinners(award,season,trigger,allAwards=null) {
       if(!modal.open)return;
       await Promise.all(players.slice(i,i+3).map(async name=>{
         const result=check(await API.playerFcCard(season.seasonId,name));
-        if(!result.card)throw new Error(`Could not load ${name}’s FC card. Try again.`);
+        if(!result.card)throw new Error(`Could not load ${name}’s player card. Try again.`);
         cards.set(playerKey(name),result.card);
       }));
     }
@@ -257,7 +257,7 @@ async function shareWinners(award,season,trigger,allAwards=null) {
     let canShare=false;
     try {canShare=Boolean(navigator.share && navigator.canShare?.({files}));} catch {}
     const previewNote=award.publishedAt?'These results are already published.':overview?'Admin preview. This image includes unpublished results.':'Admin preview. These results are still private in the app.';
-    host.innerHTML=`<p class="small">${previewNote} Sharing this image does not publish results to users.${overview?` Winners from ${new Set(placings.map(p=>p.awardId)).size} closed award categories.`:''}</p>${files.map((file,i)=>`<img class="awardSharePreview" src="${urls[i]}" alt="${esc(`${award.name} FC cards and vote counts${files.length>1?`, image ${i+1} of ${files.length}`:''}`)}" />`).join('')}<div class="awardActions">${canShare?`<button class="btn primary" data-share-winner-file type="button">Share ${files.length===1?'image':'images'}</button>`:''}${files.map((file,i)=>`<a class="btn ${canShare?'':'primary'}" href="${urls[i]}" download="${file.name}">Download image${files.length>1?` ${i+1}`:''}</a>`).join('')}<button class="btn" data-copy-winners type="button">Copy results text</button></div><p class="small">${canShare?'Choose WhatsApp, then select your admin group.':'Download the image and attach it in your admin WhatsApp group. You can copy the results text as a caption.'}${files.length>1?' Large ties are split across images so every card remains readable.':''}</p><details class="awardResults"><summary>${overview?'Winners & vote counts':'Podium & vote counts'}</summary><p class="small">Equal vote totals share a place.${overview?'':' Places after a tie are skipped.'}</p>${placings.map(p=>`<div><span>${overview?`${esc(p.awardName)} · `:''}${esc(p.label)} · ${esc(p.playerName)}</span><b>${p.votes} ${p.votes===1?'vote':'votes'}</b></div>`).join('')}</details>`;
+    host.innerHTML=`<p class="small">${previewNote} Sharing this image does not publish results to users.${overview?` Winners from ${new Set(placings.map(p=>p.awardId)).size} closed award categories.`:''}</p>${files.map((file,i)=>`<img class="awardSharePreview" src="${urls[i]}" alt="${esc(`${award.name} player cards and vote counts${files.length>1?`, image ${i+1} of ${files.length}`:''}`)}" />`).join('')}<div class="awardActions">${canShare?`<button class="btn primary" data-share-winner-file type="button">Share ${files.length===1?'image':'images'}</button>`:''}${files.map((file,i)=>`<a class="btn ${canShare?'':'primary'}" href="${urls[i]}" download="${file.name}">Download image${files.length>1?` ${i+1}`:''}</a>`).join('')}<button class="btn" data-copy-winners type="button">Copy results text</button></div><p class="small">${canShare?'Choose WhatsApp, then select your admin group.':'Download the image and attach it in your admin WhatsApp group. You can copy the results text as a caption.'}${files.length>1?' Large ties are split across images so every card remains readable.':''}</p><details class="awardResults"><summary>${overview?'Winners & vote counts':'Podium & vote counts'}</summary><p class="small">Equal vote totals share a place.${overview?'':' Places after a tie are skipped.'}</p>${placings.map(p=>`<div><span>${overview?`${esc(p.awardName)} · `:''}${esc(p.label)} · ${esc(p.playerName)}</span><b>${p.votes} ${p.votes===1?'vote':'votes'}</b></div>`).join('')}</details>`;
     host.querySelector('[data-copy-winners]').onclick=e=>run(e.currentTarget,async()=>{await navigator.clipboard.writeText(text);toastSuccess('Results text copied.');});
     host.querySelector('[data-share-winner-file]')?.addEventListener('click',e=>run(e.currentTarget,()=>navigator.share({files,title:`${season.name} · ${award.name}`,text})));
   } catch(error) {
@@ -311,14 +311,14 @@ async function shareParticipation(a,seasonName) {
   const groups=[a.voted || [],a.pending || []];
   canvas.height=590+Math.max(1,...groups.map(g=>g.length))*48;
   const c=canvas.getContext('2d');c.fillStyle='#0a1726';c.fillRect(0,0,canvas.width,canvas.height);
-  c.fillStyle='#e3bc66';c.font='bold 30px Arial';c.fillText('MANOR LAKES FC · SEASON AWARDS',60,70);
+  c.fillStyle='#e3bc66';c.font='bold 30px Arial';c.fillText('MANOR LAKES SC · SEASON AWARDS',60,70);
   c.fillStyle='#ffffff';c.font='bold 54px Arial';c.fillText(a.name,60,150,1080);
   c.fillStyle='#bcd0df';c.font='28px Arial';c.fillText(seasonName,60,205,1080);c.fillText(`${Number(a.totalVotes) || 0} of ${Number(a.totalEligible) || 0} voted · ${stateLabel(a)}`,60,258);
   c.fillStyle='#e3bc66';c.font='24px Arial';c.fillText(`Voting deadline: ${dateLabel(a.deadline)}`,60,310,1080);
   groups.forEach((names,i)=>{const x=60+i*590;c.fillStyle=i?'#e3bc66':'#6ed5ad';c.font='bold 28px Arial';c.fillText(i?'NOT VOTED':'VOTED',x,395);c.font='26px Arial';names.forEach((n,j)=>c.fillText(`${i?'○':'✓'} ${n}`,x,450+j*48,520));});
   c.fillStyle='#bcd0df';c.font='22px Arial';c.fillText(`As of ${dateLabel(new Date().toISOString())} · Individual choices are private`,60,canvas.height-40,1080);
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw new Error('Could not create the voting card');
-  const file=new File([blob],'mlfc-awards-voting.png',{type:'image/png'});
+  const file=new File([blob],'mlsc-awards-voting.png',{type:'image/png'});
   const text=`🏆 ${a.name} · ${seasonName}\n${Number(a.totalVotes) || 0} of ${Number(a.totalEligible) || 0} have voted.\nVoting deadline: ${dateLabel(a.deadline)}\n${awardUrl(a.seasonId)}`;
   // Provide a second user gesture for mobile file sharing after asynchronous image generation.
   if(location.hash!==routeHash)return;
@@ -326,7 +326,7 @@ async function shareParticipation(a,seasonName) {
   const host=modal.querySelector('.awardsDialog__body');
   const objectUrl=URL.createObjectURL(file);
   modal.addEventListener('close',()=>URL.revokeObjectURL(objectUrl),{once:true});
-  host.innerHTML=`<img class="awardSharePreview" src="${objectUrl}" alt="Voting participation card" /><div class="awardActions"><button class="btn primary" data-share type="button">Share image & link</button><button class="btn" data-copy type="button">Copy voting link</button><a class="btn" href="${objectUrl}" download="mlfc-awards-voting.png">Download image</a></div><p class="small">${esc(awardUrl(a.seasonId))}</p>`;
+  host.innerHTML=`<img class="awardSharePreview" src="${objectUrl}" alt="Voting participation card" /><div class="awardActions"><button class="btn primary" data-share type="button">Share image & link</button><button class="btn" data-copy type="button">Copy voting link</button><a class="btn" href="${objectUrl}" download="mlsc-awards-voting.png">Download image</a></div><p class="small">${esc(awardUrl(a.seasonId))}</p>`;
   host.querySelector('[data-copy]').onclick=e=>run(e.currentTarget,async()=>{await navigator.clipboard.writeText(awardUrl(a.seasonId));toastInfo('Voting link copied.');});
   host.querySelector('[data-share]').onclick=e=>run(e.currentTarget,async()=>{if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file],text,title:a.name});else {await navigator.clipboard.writeText(text);toastInfo('Link copied. Download the image and attach it to your group message.');}});
 }

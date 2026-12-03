@@ -184,7 +184,7 @@ export function editionArt(edition, id, shape, name, photo, material = edition.t
     <path d="M153 54l9-8h276l9 8v29H153z" fill="${theme.base}" fill-opacity=".96"/>
     <path d="M169 46h262" stroke="${foil}" stroke-width="1.4"/>
     <text x="300" y="71" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold"
-      font-size="16" letter-spacing="3.2" fill="${theme.ink}">MANOR LAKES FC</text>
+      font-size="16" letter-spacing="3.2" fill="${theme.ink}">MANOR LAKES SC</text>
     <path d="M46 106h98v129l-8 8H46z" fill="${theme.base}" fill-opacity=".96"/>
     <path d="M46 106h98M61 196h68" stroke="${foil}" stroke-width="2"/>
     ${potmWins && award ? `<g transform="translate(505 303)" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold">
