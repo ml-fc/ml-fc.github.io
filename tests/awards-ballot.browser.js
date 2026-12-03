@@ -11,7 +11,7 @@ async (page) => {
     const players=['Alex Morgan','Jamie Clarke','Sam Taylor','Jordan Williams','Casey Bennett','Charlie Evans','Robin Campbell','Drew Mitchell','Morgan Parker','Riley Anderson','Cameron Hughes','Taylor Wilson','Alexandra Montgomery-Williams','Jesse Turner','Avery Collins','Bailey Stewart','Harper Davis','Quinn Robinson','Reese Walker','Skyler Thompson'];
     const names=['Players’ player','Goal of the season','Most improved player','Club spirit','Best teammate','Save of the season'];
     const awards=names.map((name,i)=>({awardId:`award-${i}`,seasonId:season.seasonId,name,kind:'CUSTOM',status:'OPEN',deadline:i===1?'2099-12-21T08:00:00.000Z':'2099-12-20T08:00:00.000Z',revision:1,nominees:players.map((playerName,j)=>({playerName,photoUrl:j<2?'/assets/icons/icon-192.png':'',...(j%3===0?{overall:80,position:'MID'}:{})})),totalVotes:3,totalEligible:20,myVote:i===2?players[1]:'',canVote:true}));
-    let failVote=false,failAwards=false;
+    let failVote=false,failAwards=false,failVisibility=false,showAwardsOnHome=false;
     let voteGate=null,releaseVote;
     await page.route('https://mlfc-api.manorlakes-football.workers.dev/**',async route=>{
       const req=route.request();
@@ -20,13 +20,21 @@ async (page) => {
       let data={ok:true};
       if(action==='me')data={ok:true,user:{name:players[0],isAdmin:1,photoUrl:'/assets/icons/icon-192.png',phone:'0400000000',email:'fixture@example.test',emailVerifiedAt:'2026-01-01'}};
       if(action==='seasons')data={ok:true,seasons:[season],currentSeasonId:season.seasonId};
-      if(action==='season_honours')data={ok:true,current:{seasonId:season.seasonId,name:season.name,deadline:'2026-12-31T13:00:00.000Z'},seasons:[],hasMore:false};
+      if(action==='season_honours')data={ok:true,current:{seasonId:season.seasonId,name:season.name,deadline:'2099-12-31T13:00:00.000Z',showAwardsOnHome}};
       if(action==='public_open_matches'||action==='public_past_matches')data={ok:true,matches:[],total:0,hasMore:false};
       if(action==='public_matches_meta')data={ok:true,fingerprint:'fixture',latestCode:''};
       if(action==='my_next_match')data={ok:true,match:null};
       if(action==='notifications')data={ok:true,notifications:[],unreadCount:0};
       if(action==='leaderboard_season')data={ok:true,rows:[{playerName:players[0],photoUrl:'/assets/icons/icon-192.png',goals:12,assists:4,matchesPlayed:15,matchesRated:12,avgRating:8.5,potmAwards:3},{playerName:players[1],photoUrl:'/assets/icons/icon-192.png',goals:12,assists:2,matchesPlayed:14,matchesRated:9,avgRating:9,potmAwards:2}]};
       if(action==='season_awards')data=failAwards?{ok:false,error:'Fixture awards unavailable'}:{ok:true,season,awards,players};
+      if(action==='admin_season_awards')data={ok:true,season:{...season,showAwardsOnHome},awards,players};
+      if(action==='admin_awards_home_visibility'){
+        if(failVisibility)data={ok:false,error:'Fixture visibility unavailable'};
+        else {
+          showAwardsOnHome=params.get('enabled')==='true';
+          data={ok:true,showAwardsOnHome};
+        }
+      }
       if(action==='award_vote'){
         if(voteGate)await voteGate;
         if(failVote)data={ok:false,error:'Fixture vote unavailable'};
@@ -159,6 +167,25 @@ async (page) => {
       location.hash='#/match';window.scrollTo(0,0);
     });
     const home=page.locator('[data-route="#/match"]');
+    const homeLink=home.locator('.seasonCountdown__awards');
+    const ballotReads=()=>calls.filter(c=>c.action==='season_awards').length;
+    const readsBeforeHome=ballotReads();
+    await home.locator('[data-season-clock]').waitFor();
+    assert(await homeLink.count()===0 && ballotReads()===readsBeforeHome,'Default home hides and does not fetch the open ballot');
+    await page.evaluate(()=>{location.hash='#/admin?view=seasons';});
+    await page.locator('#seasonAwards').click();
+    const awardsDesk=page.getByRole('dialog',{name:'Season awards',exact:true});
+    const visibility=awardsDesk.getByRole('button',{name:'Show awards on home',exact:true});
+    assert(await visibility.getAttribute('aria-pressed')==='false','Admin sees the default off setting');
+    failVisibility=true;
+    await visibility.click();
+    await page.getByText('Fixture visibility unavailable',{exact:true}).waitFor();
+    assert(await visibility.getAttribute('aria-pressed')==='false','A failed save preserves the setting');
+    failVisibility=false;
+    await visibility.click();
+    await awardsDesk.locator('[data-home-visibility][aria-pressed="true"]').waitFor();
+    assert(calls.some(c=>c.action==='admin_awards_home_visibility' && c.payload.seasonId===season.seasonId && c.payload.enabled==='true'),'Admin enables the shortcut for the selected season');
+    await page.evaluate(()=>{location.hash='#/match';});
     await home.locator('[data-awards-summary]').filter({hasText:'2 voted · 4 pending'}).waitFor();
     assert((await home.locator('.seasonCountdown__awards').getAttribute('href')).includes(season.seasonId),'Home summary links to the current ballot');
     for(const width of [320,360,390,430,768,1280]){
@@ -192,7 +219,19 @@ async (page) => {
     await home.locator('.seasonCountdown__awards').click();
     await page.locator('[data-awards-back]').click();
     await home.locator('[data-awards-summary]').filter({hasText:'View awards'}).waitFor();
+    await page.evaluate(()=>{location.hash='#/admin?view=seasons';});
+    await page.locator('#seasonAwards').click();
+    await awardsDesk.locator('[data-home-visibility][aria-pressed="true"]').waitFor();
+    await visibility.click();
+    await awardsDesk.locator('[data-home-visibility][aria-pressed="false"]').waitFor();
+    await page.evaluate(()=>{location.hash='#/match';});
+    await home.locator('[data-season-clock]').waitFor();
+    assert(await homeLink.count()===0,'Returning home after disabling hides the Awards shortcut');
+    await page.evaluate(()=>{location.hash='#/leaderboard';});
+    const ladder=page.locator('[data-route="#/leaderboard"]');
+    await ladder.getByText('Season leaders',{exact:true}).waitFor();
+    await ladder.getByRole('button',{name:players[0],exact:true}).waitFor();
     assert(errors.length===0,`No runtime errors: ${errors.join('; ')}`);
-    return {result:'passed',metrics,collapsedHeight,layouts,checks:'save/update/failure, keyboard categories, self/ineligible/closed gates, saved progress, refresh preserves choice, leaders, home progress, themes'};
+    return {result:'passed',metrics,collapsedHeight,layouts,checks:'save/update/failure, keyboard categories, self/ineligible/closed gates, saved progress, refresh preserves choice, leaders, home visibility and progress, Ladder, themes'};
   } finally {await context.close();}
 }

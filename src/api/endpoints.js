@@ -18,8 +18,9 @@ export const API = {
   mySeasonStats: (seasonId = "", includeHistory = false) =>
     apiGet({ action: "my_season_stats", seasonId, includeHistory: includeHistory ? 1 : 0 }),
   saveSeasonPosition: (seasonId, position) => apiPost({ action: "save_season_position", seasonId, position }),
-  seasonHonours: (offset = 0) => apiGet({ action: "season_honours", offset }),
+  seasonHome: () => apiGet({ action: "season_honours", scope: "current" }),
   seasonAwards: (seasonId, admin = false) => apiGet({ action: admin ? "admin_season_awards" : "season_awards", seasonId }),
+  setHomeAwardsVisibility: (seasonId, enabled) => apiPost({ action: "admin_awards_home_visibility", seasonId, enabled }),
   awardsSeed: (seasonId, refresh = false) => apiPost({ action: "admin_awards_seed", seasonId, refresh }),
   awardSave: (payload) => apiPost({ action: "admin_award_save", ...payload }),
   publishStatAwards: (seasonId) => apiPost({ action: "admin_stat_awards_publish", seasonId }),

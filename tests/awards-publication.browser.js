@@ -26,8 +26,7 @@ async (page) => {
       if(action==='public_open_matches'||action==='public_past_matches')data={ok:true,matches:[],total:0,hasMore:false};
       if(action==='public_matches_meta')data={ok:true,fingerprint:'fixture',latestCode:''};
       if(action==='my_next_match')data={ok:true,match:null};
-      // Deliberately include private ballots here to exercise the frontend's rollout guard too.
-      if(action==='season_honours')data={ok:true,current:null,seasons:[{...season,matchCount:1,playerCount:4,goals:0,awards:statAwards,rows:[],ballots:awards.filter(a=>a.status==='CLOSED')}],hasMore:false};
+      if(action==='season_honours')data={ok:true,current:{seasonId:season.seasonId,name:season.name,ended:true,deadline:'2020-12-31T13:00:00.000Z'},seasons:[{...season,matchCount:1,playerCount:4,goals:0,awards:statAwards,rows:[],ballots:awards.filter(a=>a.status==='CLOSED')}],hasMore:false};
       if(action==='season_awards'||action==='admin_season_awards')data={ok:true,season,players,awards:awards.map(a=>action==='admin_season_awards'?a:Object.fromEntries(Object.entries(a).filter(([key])=>!['voted','pending'].includes(key) && (leakLegacyResults || a.publishedAt || !['winners','results'].includes(key)))))};
       if(action==='admin_season_awards') Object.assign(data,{statAwards,canPublishStatAwards:!season.statAwardsPublishedAt});
       if(action==='season_awards' && (leakLegacyResults || season.statAwardsPublishedAt)) data.statAwards=statAwards;
@@ -142,12 +141,11 @@ async (page) => {
     await page.evaluate(()=>window.scrollTo(0,0));
     await page.screenshot({path:'output/playwright/awards-published-player-390.png',animations:'disabled'});
     await page.evaluate(()=>{location.hash='#/match';});
-    const history=page.locator('[data-season-history]');
-    await history.locator('.seasonHonours').waitFor();
-    const honourText=await history.textContent();
-    assert(honourText.includes('Live award') && honourText.includes('Published award') && honourText.includes('Golden Boot'),'Public honours includes released awards');
-    assert(!honourText.includes('Expired award'),'Public honours hides unpublished categories even with legacy payload');
+    await page.locator('[data-season-clock]').waitFor();
+    assert(await page.locator('[data-season-history],.seasonHonours').count()===0,'Home omits past honours even if a legacy response includes them');
+    assert(await page.locator('.seasonCountdown__awards').count()===0,'Home hides the shortcut when the legacy response omits the visibility setting');
+    assert(calls.filter(c=>c.action==='season_honours').every(c=>c.payload.scope==='current'),'Home requests only current season metadata');
     assert(errors.length===0,`No runtime errors: ${errors.join('; ')}`);
-    return {result:'passed',checks:'private admin winner and full vote totals; player and public honours privacy; close/publish separation; cancellation, errors and retry; double-submit guard; revision payload; independent categories; 320–1280px layouts'};
+    return {result:'passed',checks:'private admin winner and full vote totals; player awards privacy; home omits honours; close/publish separation; cancellation, errors and retry; double-submit guard; revision payload; independent categories; 320–1280px layouts'};
   } finally {await context.close();}
 }

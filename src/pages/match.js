@@ -1,6 +1,6 @@
 import { displayClubName } from "../club.js";
 import { matchGroundHtml, matchGroundText } from "../ui/match_ground.js";
-import { mountSeasonHonours } from '../ui/season_honours.js';
+import { mountSeasonHome } from '../ui/season_home.js';
 // src/pages/match.js
 import { API } from "../api/endpoints.js";
 import { toastSuccess, toastError, toastInfo, toastWarn } from "../ui/toast.js";
@@ -2274,7 +2274,7 @@ export async function renderMatchPage(root, query) {
     return;
   }
 
-  mountSeasonHonours(root);
+  mountSeasonHome(root);
   const seasonsRes = await loadSeasons();
   if (!seasonsRes.ok) {
     toastError(seasonsRes.error || "Failed to load seasons");

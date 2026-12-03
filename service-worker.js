@@ -112,7 +112,7 @@ const STATIC_ASSETS = [
   "/src/ui/award_winner_image.js",
   "/src/ui/navigation.js",
   "/src/ui/match_ground.js",
-  "/src/ui/season_honours.js",
+  "/src/ui/season_home.js",
   "/src/ui/face_detection.js",
   "/src/ui/push_reminder.js",
   "/src/ui/install_prompt.js",

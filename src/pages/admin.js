@@ -2,7 +2,6 @@ import { displayClubName } from "../club.js";
 import { matchGroundHtml, matchGroundText, groundValidation } from "../ui/match_ground.js";
 import { returnTo, backIcon } from '../ui/navigation.js';
 import { openSeasonAwards } from '../ui/awards.js';
-import { updateSeasonCreation } from '../ui/season_honours.js';
 import { drawFcCard } from "../ui/fc_card.js";
 import { mountTeamField, positionMap, positionRows, defaultPositions, fieldPositionCode } from "../ui/team_field.js";
 // src/pages/admin.js
@@ -1643,6 +1642,23 @@ async function openManageView(root, code, routeToken, prevView) {
 
   lsSet(manageKey(code), { ts: now(), data: fresh });
   renderManageUI(root, fresh, routeToken, { fromCache: false, prevView });
+}
+
+function updateSeasonCreation(root, season) {
+  const button = root.querySelector('#createMatch');
+  if (!button) return;
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const ended = !season || season.status === 'CLOSED' || season.endDate < today;
+  button.disabled = ended;
+  button.title = ended ? 'This season has ended. Create a new season to add matches.' : '';
+  let note = root.querySelector('[data-season-ended]');
+  if (!note) {
+    note = document.createElement('p');
+    note.className = 'small';
+    note.dataset.seasonEnded = '';
+    button.after(note);
+  }
+  note.textContent = ended ? 'This season has ended. Existing matches can still be completed. Create a new season to add matches.' : '';
 }
 
 function bindSeasonSelector(root, routeToken) {
