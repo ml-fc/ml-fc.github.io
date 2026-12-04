@@ -2801,6 +2801,7 @@ body[data-weekly-theme] textarea:focus-visible { outline:none; box-shadow:var(--
 .seasonPickerRetry { margin: 10px auto 0; width: min(100%, 390px); }
 .seasonPickerRetry .btn { margin-left: 6px; }
 .seasonPosition {
+  position: relative;
   width: min(100%, 390px);
   margin: 10px auto 0;
   border: 1px solid #52788d;
@@ -2821,28 +2822,32 @@ body[data-weekly-theme] textarea:focus-visible { outline:none; box-shadow:var(--
   font-size: 14px;
   font-weight: 600;
 }
-.seasonPosition__form { display: grid; gap: 8px; padding: 0 12px 12px; }
-.seasonPosition__form label { font-weight: 700; }
-.seasonPosition__controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-.seasonPosition__controls select { width: 100%; min-width: 0; min-height: 44px; text-overflow: ellipsis; }
-.seasonPosition__controls .btn { width: auto; min-width: 64px; min-height: 44px; }
-.seasonPosition__form p { font-size: 14px; }
-.seasonPosition__status:empty { display: none; }
-.seasonPosition__label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.seasonPosition details[open] .seasonPosition__value { display: none; }
+.seasonPosition__form { display: grid; gap: 8px; padding: 0 10px 10px; }
+.seasonPosition__controls { display: flex; gap: 8px; }
+.seasonPosition__controls select { flex: 1 1 0; width: 100%; min-width: 0; min-height: 44px; text-overflow: ellipsis; }
+.seasonPosition__controls .btn { flex: 0 0 auto; width: auto; min-height: 44px; }
+.seasonPosition__form p { margin: 0; font-size: 13px; line-height: 1.35; }
+.seasonPosition__form p:empty { display: none; }
+.seasonPosition__info:not([hidden]) + details summary { padding-inline-end: 104px; }
 .seasonPosition__info {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 6px;
   min-height: 44px;
-  padding: 4px;
+  padding: 0 6px;
   border: 0;
   background: transparent;
   color: #bde9fa;
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
+  white-space: nowrap;
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
 }
 .seasonPosition__info:focus-visible { outline: 2px solid #bde9fa; outline-offset: 2px; }
-.seasonPosition__info[hidden], .seasonPosition__confirm[hidden], .positionRulesPreview[hidden] { display: none; }
+.seasonPosition button[hidden], .positionRulesPreview[hidden] { display: none; }
 .seasonPosition__confirm { justify-self: start; min-height: 44px; }
 .positionRulesPreview { padding: 10px 12px; background: #e5edf1; border-radius: 6px; }
 .positionRulesPreview h3, .positionRulesPreview ul, .positionRulesTable td ul { margin: 0; }

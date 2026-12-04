@@ -155,25 +155,25 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
         <span>Could not load the season list.</span>
         <button class="btn" type="button">Retry seasons</button>
       </div>
-      <details class="seasonPosition" hidden>
-        <summary>Preferred position <span class="seasonPosition__value"></span></summary>
-        <form class="seasonPosition__form">
-          <div class="seasonPosition__label">
-            <label for="seasonPosition">Field position (optional)</label>
-            <button class="seasonPosition__info" id="positionRatingInfo" type="button" aria-haspopup="dialog" hidden><span aria-hidden="true">ⓘ</span> Compare deductions</button>
-          </div>
-          <div class="seasonPosition__controls">
-            <select class="input" id="seasonPosition" aria-describedby="seasonPositionHelp">
-              <option value="">Automatic</option>
-              ${FIELD_POSITIONS.map(slot => `<option value="${slot.code}">${fieldPositionLabel(slot.code)}</option>`).join("")}
-            </select>
-            <button class="btn" type="submit">Save</button>
-          </div>
-          <button class="btn seasonPosition__confirm" type="button" hidden></button>
-          <p id="seasonPositionHelp"></p>
-          <p class="seasonPosition__status" role="status"></p>
-        </form>
-      </details>
+      <div class="seasonPosition" hidden>
+        <button class="seasonPosition__info" id="positionRatingInfo" type="button" aria-label="Compare deductions" aria-haspopup="dialog" hidden><span aria-hidden="true">ⓘ</span> Deductions</button>
+        <details>
+          <summary>Preferred position <span class="seasonPosition__value"></span></summary>
+          <form class="seasonPosition__form">
+            <label class="visuallyHidden" for="seasonPosition">Preferred field position</label>
+            <div class="seasonPosition__controls">
+              <select class="input" id="seasonPosition" aria-describedby="seasonPositionHelp">
+                <option value="">Automatic</option>
+                ${FIELD_POSITIONS.map(slot => `<option value="${slot.code}">${fieldPositionLabel(slot.code)}</option>`).join("")}
+              </select>
+              <button class="btn primary" type="submit" hidden>Save</button>
+            </div>
+            <button class="btn seasonPosition__confirm" type="button" hidden></button>
+            <p id="seasonPositionHelp"></p>
+            <p class="seasonPosition__status" role="status"></p>
+          </form>
+        </details>
+      </div>
       <div class="fcCardStage" id="fcCardStage" aria-live="polite"><div class="seasonHero__loading">Building your player card…</div></div>
       <div id="seasonSummary" class="seasonHero__loading" aria-live="polite">Loading your season…</div>
     </section>
@@ -201,7 +201,8 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
   const summaryHost = root.querySelector("#seasonSummary");
   const matchesHost = root.querySelector("#seasonMatches");
   const shareButton = root.querySelector("#shareSeason");
-  const positionDetails = root.querySelector(".seasonPosition");
+  const positionPanel = root.querySelector(".seasonPosition");
+  const positionDetails = positionPanel.querySelector("details");
   const positionForm = positionDetails.querySelector("form");
   const positionSelect = positionForm.querySelector("select");
   const positionSave = positionForm.querySelector('button[type="submit"]');
@@ -224,7 +225,7 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
     shareButton.disabled = true;
     shareButton.textContent = "Share card";
     shareButton.onclick = null;
-    positionDetails.hidden = true;
+    positionPanel.hidden = true;
     positionDetails.open = false;
     cardStage.innerHTML = '<div class="seasonHero__loading">Building your player card…</div>';
     summaryHost.className = "seasonHero__loading";
@@ -253,13 +254,13 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
       positionDetails.querySelector(".seasonPosition__value").textContent =
         fieldPositionLabel(selected) ? selected : automatic ? `Auto · ${suggested.position}` : "Automatic";
       positionForm.querySelector("#seasonPositionHelp").textContent =
-        positionRules
-          ? `${!selected && automatic ? `Suggested ${automatic}. ${reason} ` : ""}Save a position before kick-off to set your match rating deductions.`
-          : `${automatic ? `Automatic picks ${automatic}. ${reason} ` : ""}Your choice guides team selection and player card ratings.`;
+        !selected && automatic ? `Suggested ${automatic}. ${reason}`
+          : !selected && positionRules ? "Save a position before kick-off to apply its deductions." : "";
       positionStatus.textContent = restorePositionFocus ? "Position saved." : "";
       positionSelect.value = fieldPositionLabel(selected) ? selected : "";
       positionSelect.disabled = false;
       positionSave.disabled = true;
+      positionSave.hidden = true;
       positionSave.textContent = "Save";
       positionInfo.hidden = !positionRules;
       positionInfo.onclick = () => {
@@ -285,6 +286,7 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
       };
       positionSelect.onchange = () => {
         positionSave.disabled = positionSelect.value === selected;
+        positionSave.hidden = positionSave.disabled;
         positionConfirm.hidden = !positionRules || Boolean(selected || positionSelect.value) || !automatic;
         positionStatus.textContent = "";
       };
@@ -293,6 +295,7 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
         if (positionSave.disabled) return;
         positionSelect.disabled = true;
         positionConfirm.disabled = true;
+        positionSave.hidden = false;
         positionSave.disabled = true;
         positionSave.textContent = "Saving…";
         const saved = await API.saveSeasonPosition(out.seasonId || seasonId, positionSelect.value);
@@ -309,7 +312,7 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
         if (!positionDetails.open) toastInfo("Position saved.");
         loadSeason(out.seasonId || seasonId, cardSeason, positionDetails.open);
       };
-      positionDetails.hidden = false;
+      positionPanel.hidden = false;
       if (restorePositionFocus || focusPosition) {
         positionDetails.open = true;
         if (focusPosition) positionDetails.scrollIntoView({ block: "nearest" });
