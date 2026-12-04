@@ -3,7 +3,7 @@ import { bindFcCardEditions, fcCardHtml, fcCardUpdateHtml, drawFcCard } from "..
 import { API } from "../api/endpoints.js";
 import { getCachedUser } from "../auth.js";
 import { toastError, toastInfo } from "../ui/toast.js";
-import { FIELD_POSITIONS } from "../ui/team_field.js";
+import { FIELD_POSITIONS, fieldPositionLabel, positionSuggestionReason } from "../ui/team_field.js";
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>'"]/g, (char) => ({
@@ -25,9 +25,75 @@ function formTone(rating) {
   return "steady";
 }
 
-function positionName(code) {
-  const slot = FIELD_POSITIONS.find(item => item.code === code);
-  return slot ? `${slot.code} · ${slot.name}` : "";
+const ratingNumber = value => Number(value).toFixed(2);
+const deductionNumber = cents => `−${ratingNumber(cents / 100)}`;
+
+function positionRuleItems(rule) {
+  const attack = rule.attack === "goals"
+    ? `<li><b>Attack</b> ${deductionNumber(rule.attackCents)} with no goal, or ${deductionNumber(rule.withAssistCents)} with an assist and no goal.</li>`
+    : rule.attack === "contribution"
+      ? `<li><b>Attack</b> ${deductionNumber(rule.attackCents)} with no goal or assist.</li>` : "";
+  const defence = rule.threeConcededCents
+    ? `<li><b>Defence</b> ${deductionNumber(rule.defenceCents)} for ${Number(rule.minimumConceded)}–2 goals conceded, or ${deductionNumber(rule.threeConcededCents)} for 3 or more.</li>`
+    : rule.defenceCents
+      ? `<li><b>Defence</b> ${deductionNumber(rule.defenceCents)} for ${Number(rule.minimumConceded)} or more goals conceded.${rule.contributionWaiver ? " A goal or assist waives this deduction." : ""}</li>` : "";
+  return `<ul>${attack}${defence}</ul>`;
+}
+
+function positionComparisonHtml(guide) {
+  const groups = new Map();
+  for (const [position, rule] of Object.entries(guide)) {
+    const name = fieldPositionLabel(position);
+    if (!name) continue;
+    // The API sends the same rule values for every position in a group.
+    const key = JSON.stringify(rule);
+    const group = groups.get(key) || { names: [], rule };
+    group.names.push(name);
+    groups.set(key, group);
+  }
+  return `<table class="positionRulesTable">
+    <caption>All positions</caption>
+    <thead><tr><th scope="col">Position</th><th scope="col">Full deduction in a loss</th></tr></thead>
+    <tbody>${[...groups.values()].map(({ names, rule }) => `<tr>
+      <th scope="row">${names.map(name => `<span>${esc(name)}</span>`).join("")}</th>
+      <td>${positionRuleItems(rule)}</td>
+    </tr>`).join("")}</tbody>
+  </table>`;
+}
+
+function positionRatingHtml(match) {
+  if (match.ratingProvisional) return '<p class="seasonMatchRow__ratingNote">Provisional rating · awaiting a locked result</p>';
+  const change = match.positionRating;
+  if (!change) return "";
+  if (change.reason === "NO_POSITION") return '<p class="seasonMatchRow__ratingNote">No preferred position saved at kick-off.</p>';
+  const reasons = {
+    HIGH_RATING: "9.00 or higher waives the deduction.",
+    MISSING_STATS: "Goal or assist data was missing.",
+    NO_RESULT: "The match result or team was missing.",
+    RATING_FLOOR: "The rating reached the 1.00 minimum.",
+  };
+  const position = fieldPositionLabel(change.position);
+  if (change.reason !== "APPLIED") {
+    const reason = Object.hasOwn(reasons, change.reason) ? reasons[change.reason] : "";
+    return reason ? `<p class="seasonMatchRow__ratingNote">${esc(position)} · ${esc(reason)}</p>` : "";
+  }
+  const labels = {
+    NO_GOAL: "Attack · No goal recorded",
+    ASSIST_WITHOUT_GOAL: "Attack · Assist recorded without a goal",
+    NO_CONTRIBUTION: "Attack · No goal or assist recorded",
+    CONCEDED: `Defence · Your team conceded ${Number(change.conceded)}`,
+  };
+  const factors = (Array.isArray(change.factors) ? change.factors : []).flatMap(factor =>
+    Object.hasOwn(labels, factor.reason) ? [labels[factor.reason]] : []);
+  if (!change.missingStats && factors.length === 1 && factors[0] === labels.CONCEDED && Number(match.goals || match.assists)) {
+    factors.push("Attack · Goal or assist recorded");
+  }
+  const result = change.result === "DRAW" ? "Draw · half deduction" : change.result === "WIN" ? "Win" : "Loss";
+  return `<details class="seasonMatchRow__adjustment">
+    <summary><strong>${ratingNumber(change.baseRating)} → ${ratingNumber(change.rating)}</strong> <span class="seasonMatchRow__deduction">−${ratingNumber(change.deduction)}</span> <span>${esc(position)}</span></summary>
+    <p>${result}${change.missingStats ? " · Goal or assist data was missing" : ""}</p>
+    <ul>${factors.map(label => `<li>${esc(label)}</li>`).join("")}</ul>
+  </details>`;
 }
 
 const CARD_STATS=["PAC","SHO","PAS","DRI","DEF","PHY"];
@@ -70,6 +136,7 @@ function shareSeason(userName, summary, matches) {
 export async function renderSeasonPage(root, query = new URLSearchParams()) {
   const userName = getCachedUser()?.name || "Player";
   let requestedSeason = query.get("seasonId") || "";
+  let focusPosition = query.get("focus") === "position";
   root.innerHTML = `
     <section class="seasonHero" aria-labelledby="seasonTitle">
       <div class="seasonHero__eyebrow">Private player dashboard</div>
@@ -91,14 +158,18 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
       <details class="seasonPosition" hidden>
         <summary>Preferred position <span class="seasonPosition__value"></span></summary>
         <form class="seasonPosition__form">
-          <label for="seasonPosition">Field position (optional)</label>
+          <div class="seasonPosition__label">
+            <label for="seasonPosition">Field position (optional)</label>
+            <button class="seasonPosition__info" id="positionRatingInfo" type="button" aria-haspopup="dialog" hidden><span aria-hidden="true">ⓘ</span> Compare deductions</button>
+          </div>
           <div class="seasonPosition__controls">
             <select class="input" id="seasonPosition" aria-describedby="seasonPositionHelp">
               <option value="">Automatic</option>
-              ${FIELD_POSITIONS.map(slot => `<option value="${slot.code}">${positionName(slot.code)}</option>`).join("")}
+              ${FIELD_POSITIONS.map(slot => `<option value="${slot.code}">${fieldPositionLabel(slot.code)}</option>`).join("")}
             </select>
             <button class="btn" type="submit">Save</button>
           </div>
+          <button class="btn seasonPosition__confirm" type="button" hidden></button>
           <p id="seasonPositionHelp"></p>
           <p class="seasonPosition__status" role="status"></p>
         </form>
@@ -110,7 +181,19 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
       <div class="seasonHistory__head"><div><div class="stepEyebrow">Every appearance</div><div class="h1" id="historyTitle">Match history</div></div><span class="badge">PRIVATE</span></div>
       <div id="seasonMatches" class="seasonHistory__loading" aria-live="polite">Loading match history…</div>
     </section>
-    <dialog class="fcLogicDialog" id="fcLogicDialog" aria-labelledby="fcLogicTitle"><div class="fcLogicDialog__sheet"><header><div><div class="stepEyebrow">Player card guide</div><div class="h1" id="fcLogicTitle">How your card grows</div></div><button type="button" class="fcLogicDialog__close" aria-label="Close">×</button></header><div class="fcLogicDialog__scroll"><p><b>Every card starts at 50</b> and can reach 99. The season length decides the weekly step, so a consistently excellent player can reach 99 by the final week.</p><h3>Match rating</h3><ul><li><b>9.0+:</b> 100% of the weekly step</li><li><b>8.0–8.9:</b> 80%</li><li><b>7.0–7.9:</b> 55%</li><li><b>6.0–6.9:</b> 25%</li><li><b>5.0–5.9:</b> small decrease</li><li><b>Below 5:</b> larger decrease</li></ul><p>Two matches in one week are averaged, so playing twice cannot double the weekly growth.</p><h3>Stats and Boosts</h3><p>Goals add a little to <b>SHO</b>, assists add a little to <b>PAS</b>, and a hat-trick adds an extra SHO point.</p><p>Captain and admin <b>Boosts</b> have equal strength, from −3× to +3×. Every appearance adds +0.05 to each attribute, and being assigned captain adds another +0.25 for that match. Existing appearances are included automatically. Attributes never rise above 99.</p><h3>Position and OVR</h3><p>You can set a preferred position for your card. Automatic uses a published award from last season, your most-played position this season, or recent stats. OVR gives extra weight to skills for your card position. For example, SHO matters more for ST and DEF matters more for CB. Your match ratings stay the same.</p><h3>Card honours</h3><p>Each published title you won last season unlocks a card edition for this season. If you earned several, choose the edition to display or share. The match badge counts your Player of the Match wins this season. Award finishes and badges are cosmetic.</p><h3>Missing matches</h3><p>After 10 appearances, an Injured player receives reduced protected growth based on their own season average. Unavailable and Inactive players receive no protected growth. An Active player who misses 10 consecutive club matches is marked Inactive automatically.</p><h3>Example</h3><p>In a 16-week season, a 9.0 week gives about +3.1 development. If you play twice and receive 8.0 and 9.0, the week uses the 8.5 average. Your card becomes Final when the season closes.</p></div></div></dialog>`;
+    <dialog class="fcLogicDialog" id="fcLogicDialog" aria-labelledby="fcLogicTitle"><div class="fcLogicDialog__sheet"><header><div><div class="stepEyebrow">Player card guide</div><div class="h1" id="fcLogicTitle">How your card grows</div></div><button type="button" class="fcLogicDialog__close" aria-label="Close">×</button></header><div class="fcLogicDialog__scroll"><p><b>Every card starts at 50</b> and can reach 99. The season length decides the weekly step, so a consistently excellent player can reach 99 by the final week.</p><h3>Match rating</h3><ul><li><b>9.0+:</b> 100% of the weekly step</li><li><b>8.0–8.9:</b> 80%</li><li><b>7.0–7.9:</b> 55%</li><li><b>6.0–6.9:</b> 25%</li><li><b>5.0–5.9:</b> small decrease</li><li><b>Below 5:</b> larger decrease</li></ul><p>Two matches in one week are averaged, so playing twice cannot double the weekly growth.</p><h3>Stats and Boosts</h3><p>Goals add a little to <b>SHO</b>, assists add a little to <b>PAS</b>, and a hat-trick adds an extra SHO point.</p><p>Captain and admin <b>Boosts</b> have equal strength, from −3× to +3×. Every appearance adds +0.05 to each attribute, and being assigned captain adds another +0.25 for that match. Existing appearances are included automatically. Attributes never rise above 99.</p><h3>Position and OVR</h3><p>You can set a preferred position for your card. Automatic uses a published award from last season, your most-played position this season, or recent stats. OVR gives extra weight to skills for your card position. For example, SHO matters more for ST and DEF matters more for CB. Card development uses the submitted match ratings.</p><h3>Card honours</h3><p>Each published title you won last season unlocks a card edition for this season. If you earned several, choose the edition to display or share. The match badge counts your Player of the Match wins this season. Award finishes and badges are cosmetic.</p><h3>Missing matches</h3><p>After 10 appearances, an Injured player receives reduced protected growth based on their own season average. Unavailable and Inactive players receive no protected growth. An Active player who misses 10 consecutive club matches is marked Inactive automatically.</p><h3>Example</h3><p>In a 16-week season, a 9.0 week gives about +3.1 development. If you play twice and receive 8.0 and 9.0, the week uses the 8.5 average. Your card becomes Final when the season closes.</p></div></div></dialog>
+    <dialog class="fcLogicDialog" id="positionRatingDialog" aria-labelledby="positionRatingTitle">
+      <div class="fcLogicDialog__sheet"><header><h2 class="h1" id="positionRatingTitle">Position deductions</h2>
+        <button type="button" class="fcLogicDialog__close" aria-label="Close">×</button></header>
+        <div class="fcLogicDialog__scroll">
+          <p>Your saved preference at kick-off sets the rules. A <b>loss</b> applies the full deduction. A <b>draw</b>, including 0–0, halves the combined deduction.</p>
+          <p id="positionRatingWin"></p>
+          <p>A submitted average of <b>9.00 or higher</b> waives deductions for every position except ST.</p>
+          <div id="positionRatingPreview" class="positionRulesPreview" hidden></div>
+          <div id="positionRatingComparison"></div>
+        </div>
+      </div>
+    </dialog>`;
 
   const seasonSelect = root.querySelector("#mySeasonSelect");
   const retryList = root.querySelector(".seasonPickerRetry");
@@ -121,12 +204,17 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
   const positionDetails = root.querySelector(".seasonPosition");
   const positionForm = positionDetails.querySelector("form");
   const positionSelect = positionForm.querySelector("select");
-  const positionSave = positionForm.querySelector("button");
+  const positionSave = positionForm.querySelector('button[type="submit"]');
+  const positionConfirm = positionForm.querySelector(".seasonPosition__confirm");
+  const positionInfo = root.querySelector("#positionRatingInfo");
+  const positionDialog = root.querySelector("#positionRatingDialog");
   const positionStatus = positionForm.querySelector("[role=status]");
   const logicDialog = root.querySelector("#fcLogicDialog");
   root.querySelector("#fcCardInfo").onclick = () => logicDialog.showModal();
   logicDialog.querySelector(".fcLogicDialog__close").onclick = () => logicDialog.close();
   logicDialog.addEventListener("click", event => { if (event.target === logicDialog) logicDialog.close(); });
+  positionDialog.querySelector(".fcLogicDialog__close").onclick = () => positionDialog.close();
+  positionDialog.addEventListener("click", event => { if (event.target === positionDialog) positionDialog.close(); });
 
   let request = 0;
   const isVisible = () => seasonSelect.isConnected && !root.hidden;
@@ -156,31 +244,55 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
     const cardSeason = out.season?.name || seasonName || "MLSC season";
     if (seasonSelect.disabled) seasonSelect.replaceChildren(new Option(cardSeason, out.seasonId || seasonId));
 
+    const positionRules = out.positionRatingGuide;
     const preference = out.positionPreference;
     if (preference?.editable) {
       const { selected, suggested } = preference;
-      const automatic = positionName(suggested?.position);
-      const reason = suggested?.source === "AWARD" ? `Based on your ${suggested.awardName} award.`
-        : suggested?.source === "MATCHES" ? "Based on your most-played position this season."
-        : suggested?.source === "STATS" ? "Based on your recent matches."
-        : "";
+      const automatic = fieldPositionLabel(suggested?.position);
+      const reason = positionSuggestionReason(suggested);
       positionDetails.querySelector(".seasonPosition__value").textContent =
-        positionName(selected) ? selected : automatic ? `Auto · ${suggested.position}` : "Automatic";
+        fieldPositionLabel(selected) ? selected : automatic ? `Auto · ${suggested.position}` : "Automatic";
       positionForm.querySelector("#seasonPositionHelp").textContent =
-        `${automatic ? `Automatic picks ${automatic}. ${reason} ` : ""}Your choice guides team selection and player card ratings.`;
+        positionRules
+          ? `${!selected && automatic ? `Suggested ${automatic}. ${reason} ` : ""}Save a position before kick-off to set your match rating deductions.`
+          : `${automatic ? `Automatic picks ${automatic}. ${reason} ` : ""}Your choice guides team selection and player card ratings.`;
       positionStatus.textContent = restorePositionFocus ? "Position saved." : "";
-      positionSelect.value = positionName(selected) ? selected : "";
+      positionSelect.value = fieldPositionLabel(selected) ? selected : "";
       positionSelect.disabled = false;
       positionSave.disabled = true;
       positionSave.textContent = "Save";
+      positionInfo.hidden = !positionRules;
+      positionInfo.onclick = () => {
+        const previewPosition = positionSelect.value || suggested?.position || "";
+        const rule = positionRules && Object.hasOwn(positionRules, previewPosition) ? positionRules[previewPosition] : null;
+        const preview = positionDialog.querySelector("#positionRatingPreview");
+        preview.hidden = !rule;
+        preview.innerHTML = rule ? `<h3>${positionSelect.value ? "Selected" : "Suggested"} · ${esc(fieldPositionLabel(previewPosition))}</h3>${positionRuleItems(rule)}` : "";
+        const striker = positionRules.ST;
+        positionDialog.querySelector("#positionRatingWin").textContent =
+          `A win carries a deduction only for ST. ${deductionNumber(striker.winCents)} with no goal, or ${deductionNumber(striker.winWithAssistCents)} with an assist and no goal.`;
+        positionDialog.querySelector("#positionRatingComparison").innerHTML = positionComparisonHtml(positionRules);
+        positionDialog.showModal();
+        positionDialog.querySelector(".fcLogicDialog__scroll").scrollTop = 0;
+      };
+      positionConfirm.hidden = !positionRules || Boolean(selected) || !automatic;
+      positionConfirm.disabled = false;
+      positionConfirm.textContent = automatic ? `Confirm ${suggested.position}` : "";
+      positionConfirm.onclick = () => {
+        positionSelect.value = suggested.position;
+        positionSave.disabled = false;
+        positionForm.requestSubmit();
+      };
       positionSelect.onchange = () => {
         positionSave.disabled = positionSelect.value === selected;
+        positionConfirm.hidden = !positionRules || Boolean(selected || positionSelect.value) || !automatic;
         positionStatus.textContent = "";
       };
       positionForm.onsubmit = async event => {
         event.preventDefault();
         if (positionSave.disabled) return;
         positionSelect.disabled = true;
+        positionConfirm.disabled = true;
         positionSave.disabled = true;
         positionSave.textContent = "Saving…";
         const saved = await API.saveSeasonPosition(out.seasonId || seasonId, positionSelect.value);
@@ -188,6 +300,7 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
         if (!saved.ok) {
           positionStatus.textContent = saved.error || "Could not save your position. Try again.";
           positionSelect.disabled = false;
+          positionConfirm.disabled = false;
           positionSave.disabled = false;
           positionSave.textContent = "Save";
           positionSave.focus({ preventScroll: true });
@@ -197,17 +310,22 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
         loadSeason(out.seasonId || seasonId, cardSeason, positionDetails.open);
       };
       positionDetails.hidden = false;
-      if (restorePositionFocus) {
+      if (restorePositionFocus || focusPosition) {
         positionDetails.open = true;
-        positionSelect.focus({ preventScroll: true });
+        if (focusPosition) positionDetails.scrollIntoView({ block: "nearest" });
+        const focusTarget = focusPosition && positionRules ? positionInfo : positionSelect;
+        focusTarget.focus({ preventScroll: true });
+        focusPosition = false;
       }
     }
 
     const summary = out.summary || {};
     const matches = Array.isArray(out.matches) ? out.matches : [];
-    const rating = summary.averageRating == null ? "—" : Number(summary.averageRating).toFixed(1);
-    const latestRatings = matches.map((match) => match.rating).filter((value) => value != null).slice(0, 8);
-    const best = matches.reduce((top, match) => Number(match.rating || 0) > Number(top?.rating || 0) ? match : top, null);
+    const displayRating = value => Number(value).toFixed(positionRules ? 2 : 1);
+    const rating = summary.averageRating == null ? "—" : displayRating(summary.averageRating);
+    const finalMatches = matches.filter(match => !match.ratingProvisional && match.rating != null);
+    const latestRatings = finalMatches.slice(0, 8).map(match => match.rating);
+    const best = finalMatches.reduce((top, match) => Number(match.rating) > Number(top?.rating || 0) ? match : top, null);
     const card=out.fcCard||{overall:50,position:"CM",attributes:Object.fromEntries(CARD_STATS.map(key=>[key,50])),status:"LIVE",appearances:0};
     const hasCardChanges=[card.latestChanges?.overall,...CARD_STATS.map(stat=>card.latestChanges?.attributes?.[stat])].some(value => Boolean(Number(value)));
     cardStage.innerHTML = `${fcCardHtml(card, userName)}<div class="fcCardStage__note">${card.status === "FINAL" ? "Season card locked" : hasCardChanges ? "Green/red badges show your latest match-week changes" : "Updates after completed match weeks"}</div>${fcCardUpdateHtml(card)}`;
@@ -222,8 +340,8 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
         <div><strong>${esc(rating)}</strong><span>Avg rating</span></div>
       </div>
       <div class="seasonInsights">
-        <div><span>Recent form</span><div class="formStrip">${latestRatings.length ? latestRatings.map((value) => `<b class="formStrip__item formStrip__item--${formTone(value)}">${Number(value).toFixed(1)}</b>`).join("") : "<em>No ratings yet</em>"}</div></div>
-        <div><span>Season highlight</span><strong>${best ? `${esc(best.title || "Match")} · ${Number(best.rating).toFixed(1)} rating` : "Your best match will appear here"}</strong></div>
+        <div><span>Recent form</span><div class="formStrip">${latestRatings.length ? latestRatings.map((value) => `<b class="formStrip__item formStrip__item--${formTone(value)}">${displayRating(value)}</b>`).join("") : "<em>No ratings yet</em>"}</div></div>
+        <div><span>Season highlight</span><strong>${best ? `${esc(best.title || "Match")} · ${displayRating(best.rating)} rating` : "Your best match will appear here"}</strong></div>
       </div>`;
 
     matchesHost.className = "seasonMatchList";
@@ -231,7 +349,8 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
       <article class="seasonMatchRow">
         <div class="seasonMatchRow__date"><b>${esc(String(match.date || "").slice(8, 10) || "—")}</b><span>${esc(new Date(`${match.date || "2000-01-01"}T12:00:00`).toLocaleDateString(undefined, { month: "short" }))}</span></div>
         <div class="seasonMatchRow__main"><strong>${esc(displayClubName(match.title || "Match"))}</strong><span>${esc(displayClubName(match.team || "Squad"))} · ${matchResult(match)}</span></div>
-        <div class="seasonMatchRow__stats"><span>${Number(match.goals || 0)} G</span><span>${Number(match.assists || 0)} A</span><span>${match.rating == null ? "—" : Number(match.rating).toFixed(1)} R</span></div>
+        <div class="seasonMatchRow__stats"><span>${Number(match.goals || 0)} G</span><span>${Number(match.assists || 0)} A</span><span>${match.rating == null ? "—" : displayRating(match.rating)} R</span></div>
+        ${positionRatingHtml(match)}
       </article>`).join("") : `<div class="emptyState"><b>No completed appearances yet</b><span>Your match history will build here through the season.</span></div>`;
 
     shareButton.disabled = false;

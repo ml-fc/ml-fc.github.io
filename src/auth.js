@@ -3,18 +3,37 @@ import { API } from "./api/endpoints.js";
 
 const LS_TOKEN = "mlfc_token_v1";
 const LS_USER = "mlfc_user_v1";
+const SS_POSITION_PROMPT = "mlfc_position_prompt_v1";
+let promptedSeason = "";
 
 export function getToken() {
   try { return String(localStorage.getItem(LS_TOKEN) || "").trim(); } catch { return ""; }
 }
 
 export function setToken(token) {
+  if (getToken() !== String(token || "")) resetPositionPrompt();
   try { localStorage.setItem(LS_TOKEN, String(token || "")); } catch {}
 }
 
 export function clearAuth() {
+  resetPositionPrompt();
   try { localStorage.removeItem(LS_TOKEN); } catch {}
   try { localStorage.removeItem(LS_USER); } catch {}
+}
+
+function resetPositionPrompt() {
+  promptedSeason = "";
+  try { sessionStorage.removeItem(SS_POSITION_PROMPT); } catch {}
+}
+
+export function claimPositionPrompt(seasonId) {
+  if (promptedSeason === seasonId) return false;
+  promptedSeason = seasonId;
+  try {
+    if (sessionStorage.getItem(SS_POSITION_PROMPT) === seasonId) return false;
+    sessionStorage.setItem(SS_POSITION_PROMPT, seasonId);
+  } catch {}
+  return true;
 }
 
 export function getCachedUser() {

@@ -2828,6 +2828,42 @@ body[data-weekly-theme] textarea:focus-visible { outline:none; box-shadow:var(--
 .seasonPosition__controls .btn { width: auto; min-width: 64px; min-height: 44px; }
 .seasonPosition__form p { font-size: 14px; }
 .seasonPosition__status:empty { display: none; }
+.seasonPosition__label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.seasonPosition__info {
+  min-height: 44px;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: #bde9fa;
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.seasonPosition__info:focus-visible { outline: 2px solid #bde9fa; outline-offset: 2px; }
+.seasonPosition__info[hidden], .seasonPosition__confirm[hidden], .positionRulesPreview[hidden] { display: none; }
+.seasonPosition__confirm { justify-self: start; min-height: 44px; }
+.positionRulesPreview { padding: 10px 12px; background: #e5edf1; border-radius: 6px; }
+.positionRulesPreview h3, .positionRulesPreview ul, .positionRulesTable td ul { margin: 0; }
+.positionRulesTable { width: 100%; margin-top: 15px; border-collapse: collapse; font-size: 14px; }
+.positionRulesTable caption { padding-bottom: 8px; text-align: left; font-size: 17px; font-weight: 750; }
+.positionRulesTable th, .positionRulesTable td { padding: 9px 7px; border-bottom: 1px solid #d8e3e8; text-align: left; vertical-align: top; }
+.positionRulesTable thead th { background: #e5edf1; }
+.positionRulesTable tbody th { width: 43%; font-weight: 650; }
+.positionRulesTable tbody th span { display: block; margin-bottom: 4px; }
+.positionRulesTable td ul { padding-left: 15px; }
+.seasonMatchRow__adjustment, .seasonMatchRow__ratingNote {
+  grid-column: 2 / -1;
+  margin: 0;
+  color: #415d6e;
+  font-size: 12px;
+}
+.seasonMatchRow__adjustment { padding: 7px 9px; background: #e5edf1; border-radius: 4px; }
+.seasonMatchRow__adjustment summary { cursor: pointer; }
+.seasonMatchRow__adjustment p { margin: 6px 0 0; }
+.seasonMatchRow__adjustment ul { margin: 3px 0 0; padding-left: 19px; }
+.seasonMatchRow__deduction { margin-inline: 4px; color: #8f2832; font-weight: 800; }
 .seasonPosition summary:focus-visible { outline: 2px solid #bde9fa; outline-offset: 2px; }
 .seasonCardControls ~ .fcCardStage { margin-top: 8px; }
 .fcEditionPicker {

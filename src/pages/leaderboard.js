@@ -140,7 +140,7 @@ function renderPlayerHistory(dialog, data) {
   const matches = data.matches || [];
   const goals = matches.reduce((n, m) => n + Number(m.goals || 0), 0);
   const assists = matches.reduce((n, m) => n + Number(m.assists || 0), 0);
-  const rated = matches.filter(m => m.rating != null && Number(m.ratingCount || 0) > 0);
+  const rated = matches.filter(m => !m.ratingProvisional && m.rating != null && Number(m.ratingCount || 0) > 0);
   const avg = rated.length ? rated.reduce((n, m) => n + Number(m.rating || 0), 0) / rated.length : null;
   dialog.innerHTML = `
     <div class="playerSheet">
@@ -150,7 +150,8 @@ function renderPlayerHistory(dialog, data) {
       </div>
       <div class="playerMatchList">${matches.map(m => {
         const score = String(m.scoreHome ?? "").trim() !== "" && String(m.scoreAway ?? "").trim() !== "" ? `${esc(m.scoreHome)}–${esc(m.scoreAway)}` : "—";
-        return `<div class="playerMatch"><div><b>${esc(displayClubName(m.title || "Match"))}${Number(m.potmAward) ? " 🏆" : ""}</b><span>${esc(m.date || "")} · ${esc(displayClubName(m.team || m.type || ""))}</span></div><div class="playerMatch__score">${score}</div><div class="playerMatch__stats"><span>${Number(m.goals || 0)} G</span><span>${Number(m.assists || 0)} A</span><span>${m.rating == null ? "—" : Number(m.rating).toFixed(1)} R</span><span>${Number(m.potmVotes || 0)} votes</span></div></div>`;
+        const rating = m.rating == null ? "—" : `${Number(m.rating).toFixed(data.positionRatingRules ? 2 : 1)}${m.ratingProvisional ? " provisional" : " R"}`;
+        return `<div class="playerMatch"><div><b>${esc(displayClubName(m.title || "Match"))}${Number(m.potmAward) ? " 🏆" : ""}</b><span>${esc(m.date || "")} · ${esc(displayClubName(m.team || m.type || ""))}</span></div><div class="playerMatch__score">${score}</div><div class="playerMatch__stats"><span>${Number(m.goals || 0)} G</span><span>${Number(m.assists || 0)} A</span><span>${rating}</span><span>${Number(m.potmVotes || 0)} votes</span></div></div>`;
       }).join("") || `<div class="emptyState"><b>No matches yet</b><span>This player has no recorded season history.</span></div>`}</div>
     </div>`;
   dialog.querySelector("[data-close-history]").onclick = () => dialog.close();

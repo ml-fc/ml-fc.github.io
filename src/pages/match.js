@@ -5,8 +5,8 @@ import { mountSeasonHome } from '../ui/season_home.js';
 import { API } from "../api/endpoints.js";
 import { toastSuccess, toastError, toastInfo, toastWarn } from "../ui/toast.js";
 import { isReloadForMatchList, isReloadForMatchCode } from "../nav_state.js";
-import { getCachedUser } from "../auth.js";
-import { defaultPositions, fieldPositionCode, presentationPositions } from "../ui/team_field.js";
+import { claimPositionPrompt, getCachedUser, getToken } from "../auth.js";
+import { defaultPositions, fieldPositionCode, fieldPositionLabel, positionSuggestionReason, presentationPositions } from "../ui/team_field.js";
 import { initials, loadCanvasImage, playerPhotoHtml } from "../ui/player_photo.js";
 import { getActiveWeeklyTheme } from "../themes.js";
 import { openIconCelebration } from "../ui/icon_celebration.js";
@@ -1026,7 +1026,7 @@ async function matchRecapImageFile(match, when, { scorers = [], assisters = [], 
   const panelTop = sectionTop + 58;
   const panelWidth = 960;
   const panelHeight = highlightsHeight - 58;
-  const ratingRows = topRatings.length ? topRatings.map((item) => `${item.name}  ${item.rating.toFixed(1)}`) : ["No ratings recorded"];
+  const ratingRows = topRatings.length ? topRatings.map((item) => `${item.name}  ${item.rating.toFixed(match.positionRatingKickoff ? 2 : 1)}`) : ["No ratings recorded"];
   context.fillStyle = "rgba(3,20,32,.70)"; context.fillRect(60, panelTop, panelWidth, panelHeight);
   context.fillStyle = "#ffe16a"; context.fillRect(60, panelTop, panelWidth, 6);
   ratingRows.forEach((row, index) => {
@@ -1488,17 +1488,64 @@ function renderNextMatchDashboard(host, data) {
   }, 60000);
 }
 
+function showPositionSetup(setup, token) {
+  const [path, search] = (location.hash || "#/match").split("?");
+  if (!setup?.seasonId || !token || token !== getToken() || path !== "#/match" || new URLSearchParams(search).has("code")) return;
+
+  const openDialog = document.querySelector("dialog[open]");
+  if (openDialog?.id === "preferredPositionPrompt") return;
+  if (openDialog) {
+    openDialog.addEventListener("close", () => showPositionSetup(setup, token), { once: true });
+    return;
+  }
+  if (!claimPositionPrompt(setup.seasonId)) return;
+
+  const dialog = document.createElement("dialog");
+  dialog.id = "preferredPositionPrompt";
+  dialog.className = "requiredPhotoDialog";
+  dialog.setAttribute("aria-labelledby", "preferredPositionTitle");
+  dialog.setAttribute("aria-describedby", "preferredPositionMessage");
+  const route = `#/season?${new URLSearchParams({ seasonId: setup.seasonId, focus: "position" })}`;
+  dialog.innerHTML = `
+    <div class="requiredPhotoSheet">
+      <h2 class="h1" id="preferredPositionTitle">Choose your preferred position</h2>
+      <p id="preferredPositionMessage">Your choice sets your match rating deductions for ${escapeHtml(setup.seasonName || "the new season")}. Compare all 27 positions before saving.</p>
+      <p id="preferredPositionSuggestion" role="status">Checking for a suggested position…</p>
+      <a class="btn primary" href="${escapeHtml(route)}">Choose position</a>
+      <button class="requiredPhotoLogout" type="button">Later</button>
+    </div>`;
+  dialog.querySelector("button").onclick = () => dialog.close();
+  dialog.querySelector("a").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  document.body.append(dialog);
+  dialog.showModal();
+  const message = dialog.querySelector("#preferredPositionSuggestion");
+  API.mySeasonStats(setup.seasonId).then(response => {
+    if (!dialog.open) return;
+    if (response?.positionPreference?.selected) {
+      dialog.close();
+      return;
+    }
+    const suggestion = response?.positionPreference?.suggested;
+    const position = fieldPositionLabel(suggestion?.position);
+    message.hidden = !position;
+    if (position) message.textContent = `Suggested position · ${position}. ${positionSuggestionReason(suggestion)}`;
+  });
+}
+
 async function loadNextMatchDashboard(host, { force = false } = {}) {
   if (!host) return;
   const key = nextMatchCacheKey();
+  const token = getToken();
   const cached = lsGet(key);
   if (cached?.data?.ok) renderNextMatchDashboard(host, cached.data);
 
   const response = await API.myNextMatch();
-  if (!document.body.contains(host)) return;
+  if (!document.body.contains(host) || getToken() !== token) return;
   if (response?.ok) {
     lsSet(key, { ts: now(), data: response });
     renderNextMatchDashboard(host, response);
+    showPositionSetup(response.preferredPositionSetup, token);
     return;
   }
   if (cached?.data?.ok) return;
@@ -1989,8 +2036,10 @@ const cap = availabilityLimitForMatch(m);
     current.total += rating; current.count += 1;
     ratingMap.set(key, current);
   }
-  const topRatings = [...ratingMap.values()]
-    .map((row) => ({ name: row.name, rating: row.total / row.count, ratingCount: row.count }))
+  const matchRatings = Array.isArray(data.finalRatings)
+    ? data.finalRatings.map(({ playerName, rating, ratingCount }) => ({ name: playerName, rating, ratingCount }))
+    : [...ratingMap.values()].map((row) => ({ name: row.name, rating: row.total / row.count, ratingCount: row.count }));
+  const topRatings = matchRatings
     .sort((a, b) => (b.rating - a.rating) || (b.ratingCount - a.ratingCount) || a.name.localeCompare(b.name))
     .slice(0, 3);
 

@@ -32,6 +32,25 @@ export const FIELD_POSITIONS = Object.freeze([
   { code:'GK',  name:'Goalkeeper',           positionX:50, positionY:94 },
 ]);
 
+export function fieldPositionLabel(code) {
+  const slot = FIELD_POSITIONS.find(item => item.code === code);
+  return slot ? `${slot.code} · ${slot.name}` : "";
+}
+
+export function positionSuggestionReason(suggestion) {
+  if (suggestion?.source === "AWARD") return `Based on your ${suggestion.awardName} award.`;
+  if (suggestion?.source === "MATCHES") return "Based on your most-played position this season.";
+  if (suggestion?.source === "PREVIOUS_MATCHES") return "Based on your most-played position in recent matches.";
+  if (suggestion?.source === "STATS") {
+    const { goals, assists } = suggestion;
+    if (Number.isInteger(goals) && Number.isInteger(assists)) {
+      return `Based on ${goals} ${goals === 1 ? "goal" : "goals"} and ${assists} ${assists === 1 ? "assist" : "assists"} in recent matches.`;
+    }
+    return "Based on your recent matches.";
+  }
+  return "";
+}
+
 export function fieldPosition(position = {}) {
   const x = Number(position.positionX), y = Number(position.positionY);
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
