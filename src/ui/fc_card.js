@@ -199,8 +199,7 @@ function exportFoil(url) {
   return exportFoils.get(url);
 }
 
-export async function drawFcCard(context, card, name, x, y, width, height) {
-  const edition = cardEdition(card);
+export async function drawFcCard(context, card, name, x, y, width, height, edition = cardEdition(card)) {
   const foil = edition && exportFoil(edition.theme.material);
   let photo = "";
   if (card.photoUrl) {

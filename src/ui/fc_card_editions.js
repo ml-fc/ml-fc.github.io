@@ -73,9 +73,9 @@ function awardFinish(award) {
 
 const priority = ['BALLONDOR', 'goals', 'avgRating', 'assists', 'potmAwards', 'matchesPlayed', 'CUSTOM'];
 
-export function cardEdition(card) {
+export function cardEdition(card, winner) {
   const honours = card.honours;
-  const awards = (Array.isArray(honours?.awards) ? honours.awards : [])
+  const awards = winner ? [winner.award] : (Array.isArray(honours?.awards) ? honours.awards : [])
     .filter(award => typeof award?.name === 'string' && award.name.trim()
       && typeof award.publishedAt === 'string' && award.publishedAt.trim())
     .sort((a, b) => priority.indexOf(a.kind) - priority.indexOf(b.kind) || a.name.localeCompare(b.name));
@@ -83,12 +83,14 @@ export function cardEdition(card) {
   const potmWins = Number.isSafeInteger(wins) && wins > 0 ? wins : 0;
   if (!awards.length && !potmWins) return null;
   const award = awards[card.selectedAwardIndex] || awards[0];
-  const season = String(honours?.previousSeason?.name || '');
+  const season = winner?.seasonName ?? String(honours?.previousSeason?.name || '');
+  const winnerLabel = winner ? 'Season award winner' : 'Last season’s winner';
   const label = [];
   if (awards.length > 1) label.push(`${award.name} edition`);
-  if (awards.length) label.push(`Last season’s winner${season ? ' · ' + season : ''}: ${awards.map(a => a.name).join(', ')}`);
+  if (awards.length) label.push(`${winnerLabel}${season ? ' · ' + season : ''}: ${awards.map(a => a.name).join(', ')}`);
   if (potmWins) label.push(`Player of the Match ×${potmWins} this season`);
-  return { awards, award, season, potmWins, label: label.join(' · '), theme: award ? awardFinish(award) : finishes.match };
+  return { awards, award, season, potmWins, label: label.join(' · '),
+    heading: award ? winnerLabel.toUpperCase() : 'MATCH HONOURS', theme: award ? awardFinish(award) : finishes.match };
 }
 
 // Engraved metal symbols in a 64-unit die. Negative space stays enamel coloured.
@@ -147,7 +149,7 @@ export function editionDefs({ theme }, id) {
       <stop stop-color="${theme.base}"/><stop offset="1" stop-color="${theme.base}" stop-opacity=".93"/></linearGradient>
     <linearGradient id="${id}-shine"><stop stop-color="white" stop-opacity="0"/><stop offset=".45" stop-color="${theme.glint}" stop-opacity=".2"/>
       <stop offset=".60" stop-color="white" stop-opacity=".79"/><stop offset=".7" stop-color="${theme.glint}" stop-opacity=".38"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
-    <clipPath id="${id}-inlay"><path d="M167 102h229l41 42v224l-18 18H163V106z"/></clipPath>`;
+    <clipPath id="${id}-portrait"><circle cx="300" cy="244" r="136"/></clipPath>`;
 }
 
 function inscription(value, x, y, width, size, attrs = '') {
@@ -166,7 +168,7 @@ function awardTitle(title) {
 }
 
 export function editionArt(edition, id, shape, name, photo, material = edition.theme.material) {
-  const { theme, award, season, potmWins, awards } = edition;
+  const { theme, award, season, potmWins, awards, heading } = edition;
   const foil = `url(#${id}-foil)`;
   const title = award?.name || 'Player of the Match';
   const caption = award ? season : `${potmWins} ${potmWins === 1 ? 'win' : 'wins'} this season`;
@@ -175,10 +177,9 @@ export function editionArt(edition, id, shape, name, photo, material = edition.t
   return `<path d="${shape}" fill="url(#${id}-face)"/>
     ${foilLayer(theme, id, material)}
     <path d="M24 15h552v390H24z" fill="url(#${id}-hero)"/>
-    ${photo ? `<path d="M165 97h234l43 44v229l-21 21H158V104z" fill="${theme.base}" stroke="${foil}" stroke-width="2.5"/>
-      <image data-fc-portrait="" href="${escapeCardText(photo)}" x="161" y="101" width="277" height="286"
-        preserveAspectRatio="xMidYMid slice" clip-path="url(#${id}-inlay)"/>
-      <path d="M399 103l36 36m-270 241h245" fill="none" stroke="${theme.glint}" stroke-width="1.5" opacity=".74"/>`
+    ${photo ? `<circle cx="300" cy="244" r="138" fill="${theme.base}" stroke="${foil}" stroke-width="3"/>
+      <image data-fc-portrait="" href="${escapeCardText(photo)}" x="164" y="108" width="272" height="272"
+        preserveAspectRatio="xMidYMid slice" clip-path="url(#${id}-portrait)"/>`
       : `<text x="300" y="299" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="158"
         letter-spacing="-9" fill="${theme.base}" fill-opacity=".64" stroke="${theme.glint}" stroke-width="2.6">${monogram}</text>`}
     <path d="M153 54l9-8h276l9 8v29H153z" fill="${theme.base}" fill-opacity=".96"/>
@@ -198,7 +199,7 @@ export function editionArt(edition, id, shape, name, photo, material = edition.t
     <path d="M61 447v99" fill="none" stroke="${foil}" stroke-width="2.2"/>
     ${medallion(theme, id, 104, 496, 63)}
     <g fill="${theme.ink}" font-family="Arial,sans-serif">
-      <text x="151" y="468" font-size="14" letter-spacing="2.1" font-weight="bold" opacity=".86">${award ? 'LAST SEASON’S WINNER' : 'MATCH HONOURS'}</text>
+      <text x="151" y="468" font-size="14" letter-spacing="2.1" font-weight="bold" opacity=".86">${heading}</text>
       <g font-family="'Arial Narrow',Arial,sans-serif" font-weight="900">${awardTitle(title)}</g>
       ${inscription(caption + otherAwards, 151, 537, 370, 18, 'font-weight="bold" opacity=".82"')}
     </g>

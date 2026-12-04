@@ -83,6 +83,8 @@ async (page) => {
     assert(await picker.inputValue() === '0' && await picture.getByText('Ballon d’Or',{exact:true}).count(), 'Golden ball has first priority');
     assert(await picker.locator('option').count()===awards.length,'Every win is selectable');
     assert(await picture.getByText('×2',{exact:true}).count()===1,'Match wins coexist with the season edition');
+    assert(await picture.locator('image[data-fc-portrait][clip-path$="-portrait)"]').count()===1
+      && await picture.locator('clipPath[id$="-portrait"] circle[cx="300"]').count()===1,'Live special edition has a centred round portrait');
     assert(await picture.locator('[aria-label="Injured"]').count()===1 && await picture.locator('[aria-label="Up 2"]').count()===1,'Status and stat changes survive');
     for (const width of [320,390,1280]) {
       await page.setViewportSize({width,height:844});

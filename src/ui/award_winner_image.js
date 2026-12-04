@@ -1,4 +1,5 @@
 import { drawFcCard } from './fc_card.js';
+import { cardEdition } from './fc_card_editions.js';
 
 // Competition ranking preserves ties: 1st, joint 2nd, joint 2nd, 4th.
 // Zero votes never create a podium finish.
@@ -43,7 +44,7 @@ async function poster(award,season,entries,page,totalPages,overview) {
   c.font='bold 30px Arial';
   const extraNameHeight=Math.max(0,...entries.map(entry=>lines(c,entry.playerName,468).length-2))*36;
   c.font='bold 32px Arial';
-  const extraLabelHeight=overview?40+Math.max(0,...entries.map(entry=>lines(c,entry.awardName,468).length-1))*40:0;
+  const extraLabelHeight=overview?40+Math.max(0,...entries.map(entry=>lines(c,entry.award.name,468).length-1))*40:0;
   const rows=Math.ceil(entries.length/3),rowHeight=960+extraNameHeight+extraLabelHeight;
   const height=header+rows*rowHeight+150,scale=overview ? 0.8 : 1;
   canvas.width=1800*scale;canvas.height=Math.ceil(height*scale);c.scale(scale,scale);
@@ -75,10 +76,11 @@ async function poster(award,season,entries,page,totalPages,overview) {
     c.fillStyle=colour;c.fillRect(x,y+26,516,5);
     c.fillStyle=colour;c.font='bold 32px Arial';c.textAlign='center';
     if(overview) {
-      lines(c,entry.awardName,468).forEach((line,j)=>c.fillText(line,x+258,y+80+j*40));
+      lines(c,entry.award.name,468).forEach((line,j)=>c.fillText(line,x+258,y+80+j*40));
       c.font='bold 22px Arial';c.fillText(entry.label.startsWith('Joint')?'JOINT WINNER':'WINNER',x+258,y+80+extraLabelHeight);
     } else c.fillText(entry.label.toUpperCase(),x+258,y+80);
-    await drawFcCard(c,entry.card,entry.playerName,x+8,y+92+extraLabelHeight,500,625);
+    const edition=cardEdition(entry.card,entry.place===1?{award:entry.award,seasonName:season.name}:undefined);
+    await drawFcCard(c,entry.card,entry.playerName,x+8,y+92+extraLabelHeight,500,625,edition);
     c.fillStyle='#fff6de';c.font='bold 30px Arial';
     lines(c,entry.playerName,468).forEach((line,j)=>c.fillText(line,x+258,y+754+extraLabelHeight+j*36));
     c.fillStyle=colour;c.font='bold 42px Arial';

@@ -13,6 +13,20 @@ async (page) => {
     const extraAwards=[];
     let failCards=false,failAwards=false,cardGate=null,releaseCards;
     const cards=Object.fromEntries(players.map((name,i)=>[name,{overall:94-i*4,position:['ST','CM','GK','CB'][i],attributes:{PAC:90,SHO:91,PAS:88,DRI:87,DEF:78,PHY:85},appearances:14,status:'FINAL',photoUrl:i===0?'/assets/icons/icon-192.png':i===1?'/missing-fixture-photo.png':''}]));
+    cards[players[0]].honours={potmWins:2,previousSeason:{name:'Winter 2026'},awards:[{kind:'BALLONDOR',name:'Ballon d’Or',publishedAt:'2026-06-28T00:00:00.000Z'}]};
+    cards[players[1]].honours={potmWins:1};
+    const exportedCards=()=>page.evaluate(()=>window.fixtureSvg.map(source=>{
+      const svg=new DOMParser().parseFromString(source,'image/svg+xml');
+      const portrait=svg.querySelector('[data-fc-portrait]');
+      const clip=portrait && svg.getElementById(portrait.getAttribute('clip-path').slice(5,-1));
+      return {
+        label:svg.documentElement.getAttribute('aria-label'),
+        text:[...svg.querySelectorAll('text')].map(node=>node.textContent),
+        enamel:svg.querySelector('linearGradient[id$="-foil"] stop')?.getAttribute('stop-color'),
+        portrait:portrait?.getAttribute('href'),
+        round:Boolean(clip?.querySelector('circle[cx="300"]')),
+      };
+    }));
     await page.addInitScript(()=>{
       Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.fixtureCopied=text;}}});
       Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});
@@ -77,10 +91,13 @@ async (page) => {
     assert(!requested.some(call=>call.params.playerName===players[3]),'Zero-vote nominee has no fabricated placing');
     const text=await page.evaluate(()=>window.fixtureText.join('\n'));
     for(const value of ['Players’ player','Summer season 2026','1ST','2ND','3RD','12 VOTES','7 VOTES','4 VOTES','ADMIN PREVIEW'])assert(text.includes(value),`Poster includes ${value}`);
-    const svg=await page.evaluate(()=>window.fixtureSvg);
-    assert(svg.length===3 && svg.some(source=>source.includes('94 OVR') && source.includes('Alex Morgan')),'Export uses actual player card model');
-    assert(svg.some(source=>source.includes('data:image/png')),'Available portrait is embedded');
-    assert(svg.some(source=>source.includes('Jamie Clarke') && !source.includes('<image href=')),'Failed portrait uses existing silhouette fallback');
+    const [runnerUp,winner,third]=await exportedCards();
+    assert(winner.label.includes('94 OVR') && winner.label.includes('Alex Morgan'),'Export uses actual player card model');
+    assert(winner.enamel==='#af168b' && winner.text.includes('Players’ player') && winner.text.includes('SEASON AWARD WINNER')
+      && winner.text.includes('×2') && !winner.text.includes('Ballon d’Or'),'Shared award sets the winner’s colours and keeps the POTM badge');
+    assert(winner.portrait?.startsWith('data:image/png') && winner.round,'Available portrait is embedded and clipped to a centred circle');
+    assert(runnerUp.enamel==='#6100c8' && runnerUp.text.includes('Player of the Match')
+      && !runnerUp.portrait && third.enamel===undefined,'Podium runners-up retain their own editions and photo fallback');
     assert((await preview.innerText()).includes('does not publish results'),'Share modal explains separate publication');
     await preview.getByRole('button',{name:'Share image',exact:true}).click();
     const shared=await page.evaluate(()=>({text:window.fixtureShared.text,name:window.fixtureShared.files[0].name,type:window.fixtureShared.files[0].type,size:window.fixtureShared.files[0].size}));
@@ -144,7 +161,7 @@ async (page) => {
     // Combined image includes winners of each closed category and all first-place ties.
     award.results=players.map((playerName,i)=>({playerName,votes:[12,7,4,0][i]}));
     extraAwards.push(
-      {...award,awardId:'spirit',name:'Club spirit',publishedAt:'2026-12-02T00:00:00.000Z',results:[{playerName:players[0],votes:9},{playerName:players[1],votes:2}]},
+      {...award,awardId:'fair-play',name:'Fair Play',publishedAt:'2026-12-02T00:00:00.000Z',results:[{playerName:players[0],votes:9},{playerName:players[1],votes:2}]},
       {...award,awardId:'improved',name:'Most improved',results:[{playerName:players[2],votes:5},{playerName:players[3],votes:5},{playerName:players[0],votes:1}]},
       {...award,awardId:'empty',name:'No votes category',results:[{playerName:players[0],votes:0}]},
       {...award,awardId:'draft',name:'Draft category',status:'DRAFT'}
@@ -152,7 +169,7 @@ async (page) => {
     await page.evaluate(()=>{
       Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});
       Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.fixtureShared=data;}});
-      window.fixtureText=[];
+      window.fixtureText=[];window.fixtureSvg=[];
     });
     const combinedBefore=calls.length;
     await allTrigger.click();
@@ -163,12 +180,16 @@ async (page) => {
     assert(combinedCards.length===3 && combinedCards.filter(call=>call.params.playerName===players[0]).length===1,'A winner in two categories needs only one card request');
     assert(!combinedCards.some(call=>call.params.playerName===players[1]),'Combined summary includes category winners, not runners-up');
     const combinedText=await page.evaluate(()=>window.fixtureText.join('\n'));
-    for(const text of ['Season award winners','Players’ player','Club spirit','Most improved','12 VOTES','9 VOTES','5 VOTES','JOINT WINNER'])assert(combinedText.includes(text),`Combined poster includes ${text}`);
+    for(const text of ['Season award winners','Players’ player','Fair Play','Most improved','12 VOTES','9 VOTES','5 VOTES','JOINT WINNER'])assert(combinedText.includes(text),`Combined poster includes ${text}`);
+    const combinedEditions=await exportedCards();
+    assert(combinedEditions.map(card=>card.enamel).join(',')==='#af168b,#00a98d,#ed4b00,#ed4b00'
+      && combinedEditions.every(card=>card.text.includes('SEASON AWARD WINNER')),
+      'Each category applies its own colours to repeat winners and all joint winners');
     assert(!combinedText.includes('Open award') && !combinedText.includes('Draft category') && !combinedText.includes('No votes category'),'Combined image omits categories without closed winners');
     assert(await combined.locator('img').count()===1,'All category winners are combined into one image');
     assert((await combined.innerText()).includes('includes unpublished results'),'Mixed publication states have an accurate admin-preview label');
     await combined.getByRole('button',{name:'Share image',exact:true}).click();
-    assert((await page.evaluate(()=>window.fixtureShared.text)).includes('Club spirit · 1st: Alex Morgan · 9 votes'),'Combined native share caption retains each award and its votes');
+    assert((await page.evaluate(()=>window.fixtureShared.text)).includes('Fair Play · 1st: Alex Morgan · 9 votes'),'Combined native share caption retains each award and its votes');
     const allDownloadEvent=page.waitForEvent('download');
     await combined.getByRole('link',{name:'Download image',exact:true}).click();
     const allDownload=await allDownloadEvent;
