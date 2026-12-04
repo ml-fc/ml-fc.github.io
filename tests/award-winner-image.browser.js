@@ -11,6 +11,13 @@ async (page) => {
     const players=['Alex Morgan','Jamie Clarke','Sam Taylor','Jordan Williams'];
     const award={awardId:'podium',seasonId:season.seasonId,name:'Players’ player',kind:'CUSTOM',status:'CLOSED',publishedAt:'',revision:2,deadline:'2026-01-01T00:00:00.000Z',nominees:players.map(playerName=>({playerName})),totalVotes:20,totalEligible:30,voted:players,pending:[],canVote:false,myVote:'',winners:[players[0]],results:players.map((playerName,i)=>({playerName,votes:[11,6,3,0][i]}))};
     const extraAwards=[];
+    const statAwards=[
+      {name:'Golden Boot',metric:'goals',value:12,winners:[players[0]]},
+      {name:'Highest Rated',metric:'avgRating',value:8.736,winners:[players[1]]},
+      {name:'Most Assists',metric:'assists',value:9,winners:[players[0],players[2]]},
+      {name:'Most Man of the Match',metric:'potmAwards',value:2,winners:[players[2]]},
+      {name:'Most Appearances',metric:'matchesPlayed',value:14,winners:[players[3]]},
+    ];
     let failCards=false,failAwards=false,cardGate=null,releaseCards;
     const cards=Object.fromEntries(players.map((name,i)=>[name,{overall:94-i*4,position:['ST','CM','GK','CB'][i],attributes:{PAC:90,SHO:91,PAS:88,DRI:87,DEF:78,PHY:85},appearances:14,status:'FINAL',photoUrl:i===0?'/assets/icons/icon-192.png':i===1?'/missing-fixture-photo.png':''}]));
     cards[players[0]].honours={potmWins:2,previousSeason:{name:'Winter 2026'},awards:[{kind:'BALLONDOR',name:'Ballon d’Or',publishedAt:'2026-06-28T00:00:00.000Z'}]};
@@ -58,6 +65,7 @@ async (page) => {
         const visible={...award};
         if(action==='season_awards' && !award.publishedAt){delete visible.winners;delete visible.results;}
         data=failAwards?{ok:false,error:'Fixture results unavailable'}:{ok:true,season,players,awards:[visible,...extraAwards,{...award,awardId:'open',name:'Open award',status:'OPEN',publishedAt:'',results:undefined,winners:undefined}]};
+        if(action==='admin_season_awards' || season.statAwardsPublishedAt)data.statAwards=statAwards;
       }
       if(action==='player_fc_card'){
         if(cardGate)await cardGate;
@@ -163,6 +171,8 @@ async (page) => {
     extraAwards.push(
       {...award,awardId:'fair-play',name:'Fair Play',publishedAt:'2026-12-02T00:00:00.000Z',results:[{playerName:players[0],votes:9},{playerName:players[1],votes:2}]},
       {...award,awardId:'improved',name:'Most improved',results:[{playerName:players[2],votes:5},{playerName:players[3],votes:5},{playerName:players[0],votes:1}]},
+      ...[['rising-star','Rising Star'],['forward','Best Forward'],['midfield','Best Midfield'],['defender','Best Defender']]
+        .map(([awardId,name])=>({...award,awardId,name,results:[{playerName:players[0],votes:3}]})),
       {...award,awardId:'empty',name:'No votes category',results:[{playerName:players[0],votes:0}]},
       {...award,awardId:'draft',name:'Draft category',status:'DRAFT'}
     );
@@ -182,9 +192,12 @@ async (page) => {
     const combinedText=await page.evaluate(()=>window.fixtureText.join('\n'));
     for(const text of ['Season award winners','Players’ player','Fair Play','Most improved','12 VOTES','9 VOTES','5 VOTES','JOINT WINNER'])assert(combinedText.includes(text),`Combined poster includes ${text}`);
     const combinedEditions=await exportedCards();
-    assert(combinedEditions.map(card=>card.enamel).join(',')==='#af168b,#00a98d,#ed4b00,#ed4b00'
+    assert(combinedEditions.map(card=>card.enamel).join(',')==='#af168b,#00a98d,#ed4b00,#ed4b00,#7956b9,#164ac4,#1458eb,#b6213d'
       && combinedEditions.every(card=>card.text.includes('SEASON AWARD WINNER')),
       'Each category applies its own colours to repeat winners and all joint winners');
+    assert(combinedEditions[6].text.includes('CM') && combinedEditions[7].text.includes('CB')
+      && combinedEditions[5].text.includes('ST') && combinedEditions[6].label.includes('94 OVR'),
+      'Midfield and Defender winner editions display the award positions with the season rating');
     assert(!combinedText.includes('Open award') && !combinedText.includes('Draft category') && !combinedText.includes('No votes category'),'Combined image omits categories without closed winners');
     assert(await combined.locator('img').count()===1,'All category winners are combined into one image');
     assert((await combined.innerText()).includes('includes unpublished results'),'Mixed publication states have an accurate admin-preview label');
@@ -203,6 +216,31 @@ async (page) => {
     await page.keyboard.press('Escape');
     await page.waitForFunction(()=>document.activeElement?.matches('[data-share-all-winners]'));
     assert(award.publishedAt==='' && extraAwards[1].publishedAt==='','Combined sharing leaves unpublished categories private');
+    const statTrigger=desk.getByRole('button',{name:'Share statistical winners image',exact:true});
+    const statPreview=page.getByRole('dialog',{name:'Share statistical winners image',exact:true});
+    await page.evaluate(()=>{window.fixtureText=[];window.fixtureSvg=[];});
+    const statsBefore=calls.length;
+    await statTrigger.click();
+    await statPreview.locator('img').waitFor();
+    await statPreview.locator('img').evaluate(img=>img.decode());
+    const statCalls=calls.slice(statsBefore);
+    assert(statCalls.every(call=>call.method==='GET') && statCalls.filter(call=>call.action==='player_fc_card').length===4,
+      'Statistical sharing fetches each winning player once and makes no writes');
+    const recordedStats=await page.evaluate(()=>window.fixtureText.join('\n'));
+    for(const label of ['12 GOALS','8.74 AVERAGE RATING','9 ASSISTS','2 POTM WINS','14 APPEARANCES','JOINT WINNER','ADMIN PREVIEW'])
+      assert(recordedStats.includes(label),`Statistical image includes ${label}`);
+    assert(!recordedStats.includes('VOTE'),'Statistical image shows units from match results');
+    assert((await exportedCards()).map(card=>card.enamel).join(',')==='#a6630a,#2268f7,#005cd7,#005cd7,#d90073,#368409',
+      'All five statistical awards use their own finishes');
+    await statPreview.getByRole('button',{name:'Share image',exact:true}).click();
+    const statShare=await page.evaluate(()=>({text:window.fixtureShared.text,name:window.fixtureShared.files[0].name}));
+    assert(statShare.name==='mlsc-statistical-award-winners.png' && statShare.text.includes('Most Assists · Joint winner: Alex Morgan · 9 assists'),
+      'Statistical share includes the PNG and a caption with joint winners');
+    const statDownloadEvent=page.waitForEvent('download');
+    await statPreview.getByRole('link',{name:'Download image',exact:true}).click();
+    await (await statDownloadEvent).saveAs('output/playwright/statistical-award-winners.png');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>document.activeElement?.matches('[data-share-stat-winners]'));
     // Every season category still fits together; repeat winners reuse their card.
     const originalExtras=[...extraAwards];
     extraAwards.splice(0,extraAwards.length,...Array.from({length:29},(_,i)=>({...award,awardId:`all-${i}`,name:`Community award ${i+1}`,results:[{playerName:players[0],votes:i+1}]})));
@@ -237,8 +275,20 @@ async (page) => {
     await page.locator('.awardBallots [data-id="podium"]').waitFor();
     assert(await page.locator('.awardBallots [data-share-winners]').count()===0,'Player ballot has no private winner share control');
     assert(await page.locator('.awardBallots [data-id="podium"] .awardWinner').count()===0,'Sharing does not reveal private results on player ballot');
+    const playerStatTrigger=page.locator('.awardLeadersPanel [data-share-stat-winners]');
+    assert(await playerStatTrigger.count()===0,'Unpublished statistical awards have no player share control');
+    season.statAwardsPublishedAt='2026-12-02T00:00:00.000Z';
+    await page.getByRole('button',{name:'Refresh awards and leaders'}).click();
+    await playerStatTrigger.waitFor({state:'attached'});
+    await page.locator('.awardLeadersPanel').evaluate(panel=>{panel.open=true;});
+    await page.evaluate(()=>Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false}));
+    await playerStatTrigger.click();
+    await statPreview.locator('img').waitFor();
+    assert((await statPreview.innerText()).includes('already published') && await statPreview.getByRole('link',{name:'Download image',exact:true}).isVisible(),
+      'Published statistical winners are available to players with a download fallback');
+    await page.keyboard.press('Escape');
     assert(!calls.some(call=>call.action==='admin_award_publish'),'Winner sharing never calls publish');
     assert(errors.length===0,`No runtime errors: ${errors.join('; ')}`);
-    return {result:'passed',checks:'individual podium and combined category winners; fresh season player cards and votes; repeated-winner card reuse; native sharing and download/caption fallback; ties, zero votes, long names and pagination; thirty categories in one mobile-safe canvas; failures and retry; focus and URL cleanup; player privacy; no publication writes; 320–1280px layout'};
+    return {result:'passed',checks:'podium, combined and statistical winner images; award colours and position labels; fresh season cards; repeat winners and ties; share, download and caption fallback; publication privacy; pagination, recovery and mobile layout'};
   } finally {await context.close();}
 }

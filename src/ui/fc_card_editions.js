@@ -29,12 +29,14 @@ const finishes = {
   matchesPlayed: finish('crystal', 'shield', '#10230e', '#368409', '#b8fc47', '#fffbc5', { hue: -44, wash: .12, reverse: true }),
   match:         finish('chrome', 'star', '#190a36', '#6100c8', '#f16dff', '#ceffff', { wash: .08 }),
   attacker:      finish('onyx', 'strike', '#31040f', '#dc061c', '#ff9e44', '#fff3ae', { hue: -18, wash: .48, reverse: true }),
+  forward:       finish('onyx', 'strike', '#07152f', '#164ac4', '#8cd6ff', '#e8faff', { hue: 175, wash: .26 }),
   fairPlay:      finish('crystal', 'olive', '#032925', '#00a98d', '#43ffd8', '#e3fff3', { hue: 9, wash: .13 }),
   goldenGlove:   finish('onyx', 'glove', '#291300', '#dc7200', '#ffd32d', '#ffface', { wash: .25, reverse: true }),
   keeper:        finish('chrome', 'glove', '#1e2601', '#6b9600', '#d8ff2e', '#f6ffda', { hue: -116, wash: .19 }),
-  defender:      finish('crystal', 'shield', '#191824', '#b6213d', '#d3e8ff', '#ffffff', { saturation: .08, wash: .18 }),
-  midfielder:    finish('crystal', 'pass', '#071839', '#1458eb', '#49b4ff', '#edffff', { hue: 66, wash: .17 }),
+  defender:      { ...finish('crystal', 'shield', '#191824', '#b6213d', '#d3e8ff', '#ffffff', { saturation: .08, wash: .18 }), position: 'CB' },
+  midfielder:    { ...finish('crystal', 'pass', '#071839', '#1458eb', '#49b4ff', '#edffff', { hue: 66, wash: .17 }), position: 'CM' },
   improved:      finish('chrome', 'rise', '#32100a', '#ed4b00', '#ffb542', '#ffefd5', { hue: 137, wash: .22, reverse: true }),
+  risingStar:    finish('pearl', 'star', '#f3ebff', '#7956b9', '#ba9fe9', '#fcf9ff', { hue: 235, saturation: .32, wash: .16 }, '#281942'),
   playersPlayer: finish('crystal', 'crown', '#330c32', '#af168b', '#ff9fee', '#fff1d4', { hue: 164, wash: .18 }),
 };
 
@@ -43,11 +45,13 @@ const customCategories = [
   [/\b(ballon\s*d[’' ]?or|golden ball)\b/i, 'BALLONDOR'],
   [/\bgolden gloves?\b/i, 'goldenGlove'],
   [/\b(fair[\s-]*play|sportsmanship|sportsperson|sporting spirit)\b/i, 'fairPlay'],
-  [/\b(attack(?:er|ing)?s?|strikers?|forwards?|finishers?)\b/i, 'attacker'],
+  [/\bforw[ao]rds?\b/i, 'forward'],
+  [/\b(attack(?:er|ing)?s?|strikers?|finishers?)\b/i, 'attacker'],
   [/\b(keep(?:er|ers)|goal[\s-]*keep(?:er|ers|ing)|goalies?|gloves?)\b/i, 'keeper'],
   [/\b(defend(?:er|ers|ing)|defen[cs]e|defensive)\b/i, 'defender'],
-  [/\b(midfield(?:er|ers)?|playmakers?)\b/i, 'midfielder'],
-  [/\b(improved|improvement|breakthrough|rising star|rookie)\b/i, 'improved'],
+  [/\b(mid(?:field|feild)(?:ers?)?|playmakers?)\b/i, 'midfielder'],
+  [/\brising[\s-]+start?\b/i, 'risingStar'],
+  [/\b(improved|improvement|breakthrough|rookie)\b/i, 'improved'],
   [/\b(player(?:s[’']?|[’']s)? player|club spirit|captain(?:cy)?|leadership)\b/i, 'playersPlayer'],
 ];
 

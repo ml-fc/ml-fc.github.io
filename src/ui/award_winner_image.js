@@ -31,7 +31,8 @@ function lines(context,text,width) {
   output.push(line);return output;
 }
 
-async function poster(award,season,entries,page,totalPages,overview) {
+async function poster(award,season,entries,page,totalPages,mode) {
+  const overview=mode!=='podium',statistical=mode==='statistical';
   const canvas=document.createElement('canvas');canvas.width=1800;
   const c=canvas.getContext('2d');
   if(!c)throw new Error('Could not create the winner image. Try again.');
@@ -58,7 +59,8 @@ async function poster(award,season,entries,page,totalPages,overview) {
     c.drawImage(crest,72,48,88,88);
   } catch { /* Club name below remains visible if the crest is unavailable. */ }
   c.fillStyle='#fff6de';c.font='bold 28px Arial';c.fillText('MANOR LAKES SC',184,86);
-  c.fillStyle='#e3bc66';c.font='bold 23px Arial';c.fillText('SEASON AWARDS · THE PODIUM',184,126);
+  c.fillStyle='#e3bc66';c.font='bold 23px Arial';
+  c.fillText(statistical?'SEASON AWARDS · COMPLETED MATCHES':'SEASON AWARDS · THE PODIUM',184,126);
   c.fillStyle='#fff6de';c.font='72px Impact, "Arial Narrow", sans-serif';
   title.forEach((line,i)=>c.fillText(line,72,218+i*86));
   c.fillStyle='#bed1df';c.font='30px Arial';
@@ -79,31 +81,35 @@ async function poster(award,season,entries,page,totalPages,overview) {
       lines(c,entry.award.name,468).forEach((line,j)=>c.fillText(line,x+258,y+80+j*40));
       c.font='bold 22px Arial';c.fillText(entry.label.startsWith('Joint')?'JOINT WINNER':'WINNER',x+258,y+80+extraLabelHeight);
     } else c.fillText(entry.label.toUpperCase(),x+258,y+80);
-    const edition=cardEdition(entry.card,entry.place===1?{award:entry.award,seasonName:season.name}:undefined);
-    await drawFcCard(c,entry.card,entry.playerName,x+8,y+92+extraLabelHeight,500,625,edition);
+    const winner=entry.place===1;
+    const edition=cardEdition(entry.card,winner?{award:entry.award,seasonName:season.name}:undefined);
+    const position=winner && edition?.theme.position;
+    const card=position?{...entry.card,position}:entry.card;
+    await drawFcCard(c,card,entry.playerName,x+8,y+92+extraLabelHeight,500,625,edition);
     c.fillStyle='#fff6de';c.font='bold 30px Arial';
     lines(c,entry.playerName,468).forEach((line,j)=>c.fillText(line,x+258,y+754+extraLabelHeight+j*36));
     c.fillStyle=colour;c.font='bold 42px Arial';
-    c.fillText(`${entry.votes} ${entry.votes===1?'VOTE':'VOTES'}`,x+258,y+860+extraNameHeight+extraLabelHeight);
+    c.fillText(entry.result.toUpperCase(),x+258,y+860+extraNameHeight+extraLabelHeight,468);
     c.textAlign='left';
   }
   const bottom=height-106;
   c.fillStyle='#e3bc66';c.fillRect(72,bottom-22,1656,2);
   c.font='bold 24px Arial';
-  c.fillText(award.publishedAt?'SEASON AWARDS · FINAL RESULTS':overview?'ADMIN PREVIEW · INCLUDES UNPUBLISHED RESULTS':'ADMIN PREVIEW · RESULTS NOT PUBLISHED',72,bottom+22);
+  c.fillText(award.publishedAt?'SEASON AWARDS · FINAL RESULTS':mode==='all'?'ADMIN PREVIEW · INCLUDES UNPUBLISHED RESULTS':'ADMIN PREVIEW · RESULTS NOT PUBLISHED',72,bottom+22);
   c.fillStyle='#bed1df';c.font='22px Arial';
-  c.fillText('Equal vote totals share a place. Places after a tie are skipped.',72,bottom+62);
+  c.fillText(statistical?'Equal totals share an award. Highest Rated requires 10 rated matches.':'Equal vote totals share a place. Places after a tie are skipped.',72,bottom+62);
   if(totalPages>1){c.textAlign='right';c.fillText(`${page} / ${totalPages}`,1728,bottom+22);c.textAlign='left';}
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
   if(!blob)throw new Error('Could not create the winner image. Try again.');
-  return new File([blob],`mlsc-${overview?'all-':''}award-winners${totalPages>1?`-${page}`:''}.png`,{type:'image/png'});
+  const prefix=statistical?'statistical-':overview?'all-':'';
+  return new File([blob],`mlsc-${prefix}award-winners${totalPages>1?`-${page}`:''}.png`,{type:'image/png'});
 }
 
-export async function createWinnerImages(award,season,entries,{overview=false}={}) {
+export async function createWinnerImages(award,season,entries,mode) {
   const pages=[];
-  const perImage=overview?30:12;
+  const perImage=mode==='podium'?12:30;
   for(let offset=0;offset<entries.length;offset+=perImage) {
-    pages.push(await poster(award,season,entries.slice(offset,offset+perImage),pages.length+1,Math.ceil(entries.length/perImage),overview));
+    pages.push(await poster(award,season,entries.slice(offset,offset+perImage),pages.length+1,Math.ceil(entries.length/perImage),mode));
   }
   return pages;
 }
