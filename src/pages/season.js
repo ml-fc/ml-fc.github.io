@@ -27,6 +27,31 @@ function formTone(rating) {
 
 const ratingNumber = value => Number(value).toFixed(2);
 const deductionNumber = cents => `−${ratingNumber(cents / 100)}`;
+const bonusNumber = cents => `+${ratingNumber(cents / 100)}`;
+
+function positionBonusGuideHtml(bonuses, striker) {
+  if (!bonuses) return "";
+  const cleanSheetWin = bonuses.CLEAN_SHEET + bonuses.WIN + bonuses.WIN_UNDER_TWO_CONCEDED;
+  const oneConcededWin = bonuses.ONE_CONCEDED + bonuses.WIN + bonuses.WIN_UNDER_TWO_CONCEDED;
+  const assistWin = oneConcededWin + bonuses.ASSIST;
+  const goallessDrawDeduction = Math.round(striker.attackCents / 2);
+  return `<h3>Rating bonuses</h3>
+    <p>Individual and team bonuses stack for all 27 saved positions.</p>
+    <ul>
+      <li><b>${bonusNumber(bonuses.GOAL)}</b> per goal</li>
+      <li><b>${bonusNumber(bonuses.ASSIST)}</b> per assist</li>
+      <li><b>${bonusNumber(bonuses.CLEAN_SHEET)}</b> for a clean sheet</li>
+      <li><b>${bonusNumber(bonuses.ONE_CONCEDED)}</b> for conceding exactly one goal</li>
+      <li><b>${bonusNumber(bonuses.WIN)}</b> for a team win</li>
+      <li><b>${bonusNumber(bonuses.WIN_UNDER_TWO_CONCEDED)}</b> extra for winning while conceding fewer than two goals</li>
+    </ul>
+    <p>A 2–0 win earns <b>${bonusNumber(cleanSheetWin)}</b> in team bonuses. A 2–1 win earns <b>${bonusNumber(oneConcededWin)}</b>. A 3–2 win earns <b>${bonusNumber(bonuses.WIN)}</b>.</p>
+    <h3>Worked examples</h3>
+    <ul>
+      <li><b>ST in a 2–1 win with one assist and no goal.</b> Start at 8.50, add ${ratingNumber(assistWin / 100)} in bonuses, then subtract ${ratingNumber(striker.winWithAssistCents / 100)} for no goal. Final rating <b>${ratingNumber(8.5 + (assistWin - striker.winWithAssistCents) / 100)}</b>.</li>
+      <li><b>ST in a 0–0 draw.</b> Start at 8.50, add ${ratingNumber(bonuses.CLEAN_SHEET / 100)} for the clean sheet, then subtract ${ratingNumber(goallessDrawDeduction / 100)} for the halved no-goal deduction. Final rating <b>${ratingNumber(8.5 + (bonuses.CLEAN_SHEET - goallessDrawDeduction) / 100)}</b>.</li>
+    </ul>`;
+}
 
 function positionRuleItems(rule) {
   const attack = rule.attack === "goals"
@@ -88,10 +113,26 @@ function positionRatingHtml(match) {
   if (!change.missingStats && factors.length === 1 && factors[0] === labels.CONCEDED && Number(match.goals || match.assists)) {
     factors.push("Attack · Goal or assist recorded");
   }
-  const result = change.result === "DRAW" ? "Draw · half deduction" : change.result === "WIN" ? "Win" : "Loss";
+  const bonusLabels = {
+    GOAL: "Goal",
+    ASSIST: "Assist",
+    CLEAN_SHEET: "Clean sheet",
+    ONE_CONCEDED: "One goal conceded",
+    WIN: "Team win",
+    WIN_UNDER_TWO_CONCEDED: "Win with fewer than two goals conceded",
+  };
+  for (const factor of Array.isArray(change.bonusFactors) ? change.bonusFactors : []) {
+    if (!Object.hasOwn(bonusLabels, factor.reason)) continue;
+    const count = Number(factor.count);
+    factors.push(`${bonusLabels[factor.reason]}${count > 1 ? ` ×${count}` : ""} · ${bonusNumber(factor.cents)}`);
+  }
+  const result = change.result === "DRAW" ? "Draw" : change.result === "WIN" ? "Win" : "Loss";
   return `<details class="seasonMatchRow__adjustment">
-    <summary><strong>${ratingNumber(change.baseRating)} → ${ratingNumber(change.rating)}</strong> <span class="seasonMatchRow__deduction">−${ratingNumber(change.deduction)}</span> <span>${esc(position)}</span></summary>
-    <p>${result}${change.missingStats ? " · Goal or assist data was missing" : ""}</p>
+    <summary><strong>${ratingNumber(change.baseRating)} → ${ratingNumber(change.rating)}</strong>
+      ${change.bonus > 0 ? `<span class="seasonMatchRow__bonus">+${ratingNumber(change.bonus)}</span>` : ""}
+      ${change.deduction > 0 ? `<span class="seasonMatchRow__deduction">−${ratingNumber(change.deduction)}</span>` : ""}
+      <span>${esc(position)}</span></summary>
+    <p>${result}${change.result === "DRAW" && change.deduction > 0 ? " · half deduction" : ""}${change.missingStats ? " · Goal or assist data was missing" : ""}${change.ratingCapped ? " · Rating capped at 10.00" : ""}</p>
     <ul>${factors.map(label => `<li>${esc(label)}</li>`).join("")}</ul>
   </details>`;
 }
@@ -156,7 +197,7 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
         <button class="btn" type="button">Retry seasons</button>
       </div>
       <div class="seasonPosition" hidden>
-        <button class="seasonPosition__info" id="positionRatingInfo" type="button" aria-label="Compare deductions" aria-haspopup="dialog" hidden><span aria-hidden="true">ⓘ</span> Deductions</button>
+        <button class="seasonPosition__info" id="positionRatingInfo" type="button" aria-haspopup="dialog" hidden><span aria-hidden="true">ⓘ</span> Rating guide</button>
         <details>
           <summary>Preferred position <span class="seasonPosition__value"></span></summary>
           <form class="seasonPosition__form">
@@ -183,12 +224,19 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
     </section>
     <dialog class="fcLogicDialog" id="fcLogicDialog" aria-labelledby="fcLogicTitle"><div class="fcLogicDialog__sheet"><header><div><div class="stepEyebrow">Player card guide</div><div class="h1" id="fcLogicTitle">How your card grows</div></div><button type="button" class="fcLogicDialog__close" aria-label="Close">×</button></header><div class="fcLogicDialog__scroll"><p><b>Every card starts at 50</b> and can reach 99. The season length decides the weekly step, so a consistently excellent player can reach 99 by the final week.</p><h3>Match rating</h3><ul><li><b>9.0+:</b> 100% of the weekly step</li><li><b>8.0–8.9:</b> 80%</li><li><b>7.0–7.9:</b> 55%</li><li><b>6.0–6.9:</b> 25%</li><li><b>5.0–5.9:</b> small decrease</li><li><b>Below 5:</b> larger decrease</li></ul><p>Two matches in one week are averaged, so playing twice cannot double the weekly growth.</p><h3>Stats and Boosts</h3><p>Goals add a little to <b>SHO</b>, assists add a little to <b>PAS</b>, and a hat-trick adds an extra SHO point.</p><p>Captain and admin <b>Boosts</b> have equal strength, from −3× to +3×. Every appearance adds +0.05 to each attribute, and being assigned captain adds another +0.25 for that match. Existing appearances are included automatically. Attributes never rise above 99.</p><h3>Position and OVR</h3><p>You can set a preferred position for your card. Automatic uses a published award from last season, your most-played position this season, or recent stats. OVR gives extra weight to skills for your card position. For example, SHO matters more for ST and DEF matters more for CB. Card development uses the submitted match ratings.</p><h3>Card honours</h3><p>Each published title you won last season unlocks a card edition for this season. If you earned several, choose the edition to display or share. The match badge counts your Player of the Match wins this season. Award finishes and badges are cosmetic.</p><h3>Missing matches</h3><p>After 10 appearances, an Injured player receives reduced protected growth based on their own season average. Unavailable and Inactive players receive no protected growth. An Active player who misses 10 consecutive club matches is marked Inactive automatically.</p><h3>Example</h3><p>In a 16-week season, a 9.0 week gives about +3.1 development. If you play twice and receive 8.0 and 9.0, the week uses the 8.5 average. Your card becomes Final when the season closes.</p></div></div></dialog>
     <dialog class="fcLogicDialog" id="positionRatingDialog" aria-labelledby="positionRatingTitle">
-      <div class="fcLogicDialog__sheet"><header><h2 class="h1" id="positionRatingTitle">Position deductions</h2>
+      <div class="fcLogicDialog__sheet"><header><h2 class="h1" id="positionRatingTitle">Match rating guide</h2>
         <button type="button" class="fcLogicDialog__close" aria-label="Close">×</button></header>
         <div class="fcLogicDialog__scroll">
-          <p>Your saved preference at kick-off sets the rules. A <b>loss</b> applies the full deduction. A <b>draw</b>, including 0–0, halves the combined deduction.</p>
+          <p><b>Final rating = submitted average + bonuses − deductions.</b> The final rating stays between 1.00 and 10.00.</p>
+          <p>Start by averaging the ratings submitted for you in that match. Ratings are provisional until the match is completed and its ratings are locked. Each final match rating counts equally toward your season average.</p>
+          <p>Save your preferred position before kick-off to qualify for adjustments. The submitted average is used when the saved position, team, or final score is missing.</p>
+          <p>Goals and assists earn bonuses when recorded. Team bonuses use the final score and can apply when a goal or assist entry is missing.</p>
+          <div id="positionRatingBonuses"></div>
+          <h3>Position deductions</h3>
+          <p>Add the applicable attack and defence deductions. A <b>loss</b> uses the full total. A <b>draw</b>, including 0–0, halves the total and rounds it to the nearest 0.01.</p>
           <p id="positionRatingWin"></p>
           <p>A submitted average of <b>9.00 or higher</b> waives deductions for every position except ST.</p>
+          <p>Deductions that depend on goals or assists require both stats to be recorded.</p>
           <div id="positionRatingPreview" class="positionRulesPreview" hidden></div>
           <div id="positionRatingComparison"></div>
         </div>
@@ -246,36 +294,41 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
     if (seasonSelect.disabled) seasonSelect.replaceChildren(new Option(cardSeason, out.seasonId || seasonId));
 
     const positionRules = out.positionRatingGuide;
+    const ratingBonuses = out.positionRatingBonuses;
     const preference = out.positionPreference;
+    const { selected, suggested } = preference || {};
+    positionInfo.hidden = !positionRules;
+    positionDetails.hidden = !preference?.editable;
+    positionPanel.hidden = positionInfo.hidden && positionDetails.hidden;
+    positionInfo.onclick = positionRules ? () => {
+      const selectedPosition = preference?.editable ? positionSelect.value : selected;
+      const previewPosition = selectedPosition || suggested?.position || "";
+      const rule = Object.hasOwn(positionRules, previewPosition) ? positionRules[previewPosition] : null;
+      const preview = positionDialog.querySelector("#positionRatingPreview");
+      preview.hidden = !rule;
+      preview.innerHTML = rule ? `<h3>${selectedPosition ? "Selected" : "Suggested"} · ${esc(fieldPositionLabel(previewPosition))}</h3>${positionRuleItems(rule)}` : "";
+      const striker = positionRules.ST;
+      positionDialog.querySelector("#positionRatingBonuses").innerHTML = positionBonusGuideHtml(ratingBonuses, striker);
+      positionDialog.querySelector("#positionRatingWin").textContent =
+        `A win carries a deduction only for ST. ${deductionNumber(striker.winCents)} with no goal, or ${deductionNumber(striker.winWithAssistCents)} with an assist and no goal.`;
+      positionDialog.querySelector("#positionRatingComparison").innerHTML = positionComparisonHtml(positionRules);
+      positionDialog.showModal();
+      positionDialog.querySelector(".fcLogicDialog__scroll").scrollTop = 0;
+    } : null;
     if (preference?.editable) {
-      const { selected, suggested } = preference;
       const automatic = fieldPositionLabel(suggested?.position);
       const reason = positionSuggestionReason(suggested);
       positionDetails.querySelector(".seasonPosition__value").textContent =
         fieldPositionLabel(selected) ? selected : automatic ? `Auto · ${suggested.position}` : "Automatic";
       positionForm.querySelector("#seasonPositionHelp").textContent =
         !selected && automatic ? `Suggested ${automatic}. ${reason}`
-          : !selected && positionRules ? "Save a position before kick-off to apply its deductions." : "";
+          : !selected && positionRules ? "Save a position before kick-off to qualify for match rating adjustments." : "";
       positionStatus.textContent = restorePositionFocus ? "Position saved." : "";
       positionSelect.value = fieldPositionLabel(selected) ? selected : "";
       positionSelect.disabled = false;
       positionSave.disabled = true;
       positionSave.hidden = true;
       positionSave.textContent = "Save";
-      positionInfo.hidden = !positionRules;
-      positionInfo.onclick = () => {
-        const previewPosition = positionSelect.value || suggested?.position || "";
-        const rule = positionRules && Object.hasOwn(positionRules, previewPosition) ? positionRules[previewPosition] : null;
-        const preview = positionDialog.querySelector("#positionRatingPreview");
-        preview.hidden = !rule;
-        preview.innerHTML = rule ? `<h3>${positionSelect.value ? "Selected" : "Suggested"} · ${esc(fieldPositionLabel(previewPosition))}</h3>${positionRuleItems(rule)}` : "";
-        const striker = positionRules.ST;
-        positionDialog.querySelector("#positionRatingWin").textContent =
-          `A win carries a deduction only for ST. ${deductionNumber(striker.winCents)} with no goal, or ${deductionNumber(striker.winWithAssistCents)} with an assist and no goal.`;
-        positionDialog.querySelector("#positionRatingComparison").innerHTML = positionComparisonHtml(positionRules);
-        positionDialog.showModal();
-        positionDialog.querySelector(".fcLogicDialog__scroll").scrollTop = 0;
-      };
       positionConfirm.hidden = !positionRules || Boolean(selected) || !automatic;
       positionConfirm.disabled = false;
       positionConfirm.textContent = automatic ? `Confirm ${suggested.position}` : "";
@@ -312,7 +365,6 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
         if (!positionDetails.open) toastInfo("Position saved.");
         loadSeason(out.seasonId || seasonId, cardSeason, positionDetails.open);
       };
-      positionPanel.hidden = false;
       if (restorePositionFocus || focusPosition) {
         positionDetails.open = true;
         if (focusPosition) positionDetails.scrollIntoView({ block: "nearest" });

@@ -1509,7 +1509,7 @@ function showPositionSetup(setup, token) {
   dialog.innerHTML = `
     <div class="requiredPhotoSheet">
       <h2 class="h1" id="preferredPositionTitle">Choose your preferred position</h2>
-      <p id="preferredPositionMessage">Your choice sets your match rating deductions for ${escapeHtml(setup.seasonName || "the new season")}. Compare all 27 positions before saving.</p>
+      <p id="preferredPositionMessage">Your choice sets your match rating rules for ${escapeHtml(setup.seasonName || "the new season")}. Compare all 27 positions before saving.</p>
       <p id="preferredPositionSuggestion" role="status">Checking for a suggested position…</p>
       <a class="btn primary" href="${escapeHtml(route)}">Choose position</a>
       <button class="requiredPhotoLogout" type="button">Later</button>

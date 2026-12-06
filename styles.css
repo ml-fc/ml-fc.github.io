@@ -2847,6 +2847,7 @@ body[data-weekly-theme] textarea:focus-visible { outline:none; box-shadow:var(--
   cursor: pointer;
 }
 .seasonPosition__info:focus-visible { outline: 2px solid #bde9fa; outline-offset: 2px; }
+.seasonPosition:has(details[hidden]) .seasonPosition__info { position: static; width: 100%; padding-inline: 12px; text-align: start; }
 .seasonPosition button[hidden], .positionRulesPreview[hidden] { display: none; }
 .seasonPosition__confirm { justify-self: start; min-height: 44px; }
 .positionRulesPreview { padding: 10px 12px; background: #e5edf1; border-radius: 6px; }
@@ -2868,7 +2869,9 @@ body[data-weekly-theme] textarea:focus-visible { outline:none; box-shadow:var(--
 .seasonMatchRow__adjustment summary { cursor: pointer; }
 .seasonMatchRow__adjustment p { margin: 6px 0 0; }
 .seasonMatchRow__adjustment ul { margin: 3px 0 0; padding-left: 19px; }
-.seasonMatchRow__deduction { margin-inline: 4px; color: #8f2832; font-weight: 800; }
+.seasonMatchRow__bonus, .seasonMatchRow__deduction { margin-inline: 4px; font-weight: 800; }
+.seasonMatchRow__bonus { color: #176143; }
+.seasonMatchRow__deduction { color: #8f2832; }
 .seasonPosition summary:focus-visible { outline: 2px solid #bde9fa; outline-offset: 2px; }
 .seasonCardControls ~ .fcCardStage { margin-top: 8px; }
 .fcEditionPicker {
