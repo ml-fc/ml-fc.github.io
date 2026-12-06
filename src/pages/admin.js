@@ -2,6 +2,7 @@ import { displayClubName } from "../club.js";
 import { matchGroundHtml, matchGroundText, groundValidation } from "../ui/match_ground.js";
 import { returnTo, backIcon } from '../ui/navigation.js';
 import { openSeasonAwards } from '../ui/awards.js';
+import { ratingGuideHtml, ratingGuideWhatsAppUrl } from "../ui/rating_guide.js";
 import { drawFcCard } from "../ui/fc_card.js";
 import { mountTeamField, positionMap, positionRows, defaultPositions, fieldPositionCode } from "../ui/team_field.js";
 // src/pages/admin.js
@@ -1291,6 +1292,7 @@ function renderAdminShell(root, view) {
       <div class="row seasonActions" style="margin-top:12px;gap:10px;flex-wrap:wrap">
         <button class="btn primary seasonAwardsButton" id="seasonAwards" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v6a4 4 0 0 1-8 0V3Z"/><path d="M8 5H5v3a4 4 0 0 0 4 4m7-7h3v3a4 4 0 0 1-4 4M12 13v5m-4 3h8m-7-3h6v3"/></svg><span>Awards</span></button>
         <button class="btn whatsappBtn" id="shareSeasonLeaders" type="button">Share top 20 player cards</button>
+        <button class="btn whatsappBtn" id="shareRatingGuide" type="button" aria-haspopup="dialog">Share rating guide</button>
       </div>
 
       <div id="seasonForm" hidden>
@@ -1315,6 +1317,17 @@ function renderAdminShell(root, view) {
 
       </div>
     </section>
+
+    <dialog class="fcLogicDialog" id="adminRatingGuide" aria-labelledby="adminRatingGuideTitle">
+      <div class="fcLogicDialog__sheet">
+        <header><h2 class="h1" id="adminRatingGuideTitle">Share match rating guide</h2><button type="button" class="fcLogicDialog__close" aria-label="Close">×</button></header>
+        <div class="fcLogicDialog__scroll">
+          <p data-guide-season></p>
+          <a class="btn whatsappBtn" data-guide-share target="_blank" rel="noopener noreferrer" hidden>Share to WhatsApp</a>
+          <div data-guide-content aria-live="polite"></div>
+        </div>
+      </div>
+    </dialog>
 
     <section class="card themeSettings" id="themeSettingsCard">
       <h2 class="h1">Appearance</h2>
@@ -1663,6 +1676,7 @@ function updateSeasonCreation(root, season) {
 
 function bindSeasonSelector(root, routeToken) {
   root.querySelector("#seasonBlock").innerHTML = seasonsSelectHtml(MEM.seasons, MEM.selectedSeasonId);
+  root.querySelector("#shareRatingGuide").disabled = !MEM.selectedSeasonId;
   const select = root.querySelector("#seasonSelect");
   updateSeasonCreation(root, MEM.seasons.find(s=>s.seasonId===MEM.selectedSeasonId));
 
@@ -1708,6 +1722,30 @@ function bindSeasonMgmt(root, routeToken) {
   const cancelBtn = root.querySelector("#cancelSeasonEdit");
   const shareLeadersBtn=root.querySelector("#shareSeasonLeaders");
   if(shareLeadersBtn) shareLeadersBtn.onclick=()=>shareLeaders(root,shareLeadersBtn);
+  const guideDialog = root.querySelector("#adminRatingGuide");
+  const guideContent = guideDialog.querySelector("[data-guide-content]");
+  const guideShare = guideDialog.querySelector("[data-guide-share]");
+  guideDialog.querySelector(".fcLogicDialog__close").onclick = () => guideDialog.close();
+  guideDialog.onclick = event => { if (event.target === guideDialog) guideDialog.close(); };
+  root.querySelector("#shareRatingGuide").onclick = async () => {
+    const season = MEM.seasons.find(item => item.seasonId === MEM.selectedSeasonId);
+    if (!season) return;
+    guideDialog.querySelector("[data-guide-season]").textContent = season.name;
+    guideShare.hidden = true;
+    guideShare.removeAttribute("href");
+    guideContent.textContent = "Loading rating guide…";
+    guideDialog.showModal();
+    guideDialog.querySelector(".fcLogicDialog__scroll").scrollTop = 0;
+    const data = await API.seasonRatingGuide(season.seasonId);
+    if (!guideDialog.open || !stillOnAdmin(routeToken) || season.seasonId !== MEM.selectedSeasonId) return;
+    if (!data?.ok || !data.positionRatingGuide) {
+      guideContent.textContent = data?.ok ? "Position ratings are unavailable for this season." : data?.error || "The rating guide could not be loaded. Close and try again.";
+      return;
+    }
+    guideContent.innerHTML = ratingGuideHtml(data);
+    guideShare.href = ratingGuideWhatsAppUrl(data);
+    guideShare.hidden = false;
+  };
 
   function setMode(editSeasonId = "") {
     MEM.editSeasonId = editSeasonId;

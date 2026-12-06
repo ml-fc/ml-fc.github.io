@@ -29,6 +29,7 @@ export const API = {
   // seasons
   seasons: () => apiGet({ action: "seasons" }),
   leaderboardSeason: (seasonId, includeCards = false) => apiGet({ action: "leaderboard_season", seasonId, includeCards: includeCards ? 1 : 0 }),
+  seasonRatingGuide: (seasonId = "") => apiGet({ action: "season_rating_guide", seasonId }),
   playerHistory: (seasonId, playerName) => apiGet({ action: "player_history", seasonId, playerName }),
   playerFcCard: (seasonId, playerName) => apiGet({ action: "player_fc_card", seasonId, playerName }),
   adminFcCardLeaders: (seasonId) => apiGet({ action: "admin_fc_card_leaders", seasonId }),

@@ -6,6 +6,7 @@ import { renderAdminPage } from "./pages/admin.js";
 import { renderCaptainPage } from "./pages/captain.js";
 import { renderLoginPage } from "./pages/login.js";
 import { renderSeasonPage } from "./pages/season.js";
+import { renderRatingGuidePage } from "./ui/rating_guide.js";
 import { getToken, getCachedUser, refreshMe } from "./auth.js";
 
 const ROUTES = {
@@ -16,6 +17,7 @@ const ROUTES = {
   "#/captain": renderCaptainPage,
   "#/login": renderLoginPage,
   "#/season": renderSeasonPage,
+  "#/rating-guide": renderRatingGuidePage,
 };
 
 const PAGE_CONTAINERS = {};   // route -> div
@@ -84,8 +86,7 @@ async function renderRoute() {
   const hasToken = !!getToken();
   let route = ROUTES[path] ? path : (hasToken ? "#/match" : "#/login");
 
-  // If not logged in, force login page except for leaderboard
-  if (!hasToken && route !== "#/login" && route !== "#/leaderboard") {
+  if (!hasToken && !["#/login", "#/leaderboard", "#/rating-guide"].includes(route)) {
     const returnHash = (fullHash.startsWith("#/match") || fullHash.startsWith("#/awards")) ? fullHash : "";
     window.location.hash = returnHash ? `#/login?return=${encodeURIComponent(returnHash)}` : "#/login";
     return;
@@ -99,7 +100,7 @@ async function renderRoute() {
   }
   const isSuperAdmin = String(user?.name || "").trim().toLowerCase() === "admin";
   const profileIncomplete = user && (!String(user.photoUrl || "").trim() || (!isSuperAdmin && (!String(user.phone || "").trim() || !String(user.email || "").trim() || !String(user.emailVerifiedAt || "").trim())));
-  if (hasToken && profileIncomplete && route !== "#/login") {
+  if (hasToken && profileIncomplete && route !== "#/login" && route !== "#/rating-guide") {
     const returnHash = (fullHash.startsWith("#/match") || fullHash.startsWith("#/awards")) ? fullHash : "";
     window.location.hash = returnHash ? `#/login?profile=required&return=${encodeURIComponent(returnHash)}` : "#/login?profile=required";
     return;
