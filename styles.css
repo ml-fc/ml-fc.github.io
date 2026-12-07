@@ -896,7 +896,6 @@ a:hover { text-decoration: underline; }
 .usersSearch input{width:100%;height:40px;padding:0;border:0;outline:0;background:transparent;color:var(--ink,#0b1220);font:inherit}
 .usersToolbar__meta{display:flex;align-items:center;justify-content:flex-end;gap:12px;white-space:nowrap;font-size:12px;font-weight:800;color:rgba(11,18,32,.62)}
 .usersPager{display:flex;align-items:center;gap:3px;height:34px;padding:3px;background:rgba(11,18,32,.055);border-radius:9px}
-.usersPager:empty{display:none}
 .usersPager button{display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:#fff;color:var(--ink,#0b1220);font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 1px 2px rgba(11,18,32,.1)}
 .usersPager button:hover:not(:disabled){background:var(--accent,#2563eb);color:#fff}
 .usersPager button:focus-visible,.userAction:focus-visible{outline:3px solid rgba(37,99,235,.3);outline-offset:2px}
@@ -904,6 +903,8 @@ a:hover { text-decoration: underline; }
 .usersPager span{min-width:44px;text-align:center;font-size:11px;font-variant-numeric:tabular-nums}
 .usersList{overflow:hidden;background:var(--card-2);border:1px solid rgba(11,18,32,.1);border-radius:14px;box-shadow:var(--shadow-soft)}
 .userRow{display:grid;grid-template-columns:38px minmax(150px,1fr) 76px minmax(286px,auto);align-items:center;gap:11px;min-height:58px;padding:8px 12px;border-top:1px solid rgba(11,18,32,.075)}
+.userRow--badges{grid-template-columns:38px minmax(0,1fr) auto}
+.userRow--badges .userRow__identity strong{overflow-wrap:anywhere;white-space:normal}
 .userRow:first-child{border-top:0}
 .userRow:hover{background:rgba(37,99,235,.035)}
 .userRow__avatar{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:rgba(37,99,235,.1);color:var(--accent,#2563eb);font-size:13px;font-weight:950}
@@ -917,6 +918,8 @@ a:hover { text-decoration: underline; }
 .userStatus__select{min-height:32px;max-width:112px;padding:5px 25px 5px 8px;border:1px solid rgba(11,18,32,.15);border-radius:8px;background:#fff;color:rgba(11,18,32,.78);font:800 11px/1 inherit;cursor:pointer}.userStatus__select:focus-visible{outline:3px solid rgba(37,99,235,.3);outline-offset:2px}.userStatus__select:disabled{opacity:.55;cursor:wait}
 .userAction{min-height:32px;padding:6px 9px;border:1px solid rgba(11,18,32,.12);border-radius:8px;background:#fff;color:rgba(11,18,32,.75);font-family:inherit;font-size:11px;font-weight:800;line-height:1;cursor:pointer}
 .userAction:hover:not(:disabled){border-color:rgba(37,99,235,.38);color:#1d4ed8;background:rgba(37,99,235,.04)}
+.userAction--award{background:var(--primary);border-color:var(--primary);color:#fff}
+.userAction--award:hover:not(:disabled){background:var(--primary-2);border-color:var(--primary-2);color:#fff}
 .userAction--danger{color:#b42318}
 .userAction--danger:hover:not(:disabled){border-color:rgba(180,35,24,.3);color:#b42318;background:rgba(180,35,24,.05)}
 .userAction:disabled{opacity:.38;cursor:not-allowed}
@@ -2900,12 +2903,7 @@ body[data-weekly-theme] textarea:focus-visible { outline:none; box-shadow:var(--
 .manageBadgeList__actions { display: flex; gap: 6px; }
 .manageBadgeList .btn { min-height: 44px; flex: 0 0 auto; }
 .badgeDeskActions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 18px; }
-.badgeDeskActions .btn, .badgePlayerList .btn { min-height: 44px; }
-.badgePlayerList { margin: 0; padding: 0; list-style: none; }
-.badgePlayerList li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid #d8e3e8; padding: 9px 0; }
-.badgePlayerList li strong { overflow-wrap: anywhere; }
-.badgePlayerList__actions { display: flex; flex-wrap: wrap; gap: 6px; }
-#badgePlayerResults [data-more-badge-players] { margin-top: 10px; }
+.badgeDeskActions .btn { min-height: 44px; }
 .usersActions { flex-wrap: wrap; }
 .seasonMatchRow__adjustment, .seasonMatchRow__ratingNote {
   grid-column: 2 / -1;
@@ -3462,6 +3460,8 @@ body .adminDesk .btn.gray { color:#173649; background:#e4edf2; border-color:#c6d
 .adminDesk .btn, .adminDesk summary, .adminDesk .userAction, .adminDesk .userStatus__select { min-height:44px; }
 .adminDesk .input, .adminCreateDialog .input { min-width:0; max-width:100%; min-height:44px; font:400 16px/1.4 "Trebuchet MS", "Segoe UI", sans-serif; }
 .adminDesk :is(a,button,input,select,textarea,summary):focus-visible { outline:3px solid #086eaa; outline-offset:3px; }
+.adminDesk .usersSearch:focus-within { outline:3px solid #086eaa; outline-offset:2px; box-shadow:none; }
+.adminDesk .usersSearch input:focus { outline:none; box-shadow:none; }
 .adminDesk .field__label, .adminCreateDialog .field__label { font:700 14px/1.4 "Trebuchet MS", "Segoe UI", sans-serif; }
 .adminMatchToolbar { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:16px; }
 .adminDesk #seasonBlock { min-width:0; }

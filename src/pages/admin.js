@@ -3,7 +3,7 @@ import { matchGroundHtml, matchGroundText, groundValidation } from "../ui/match_
 import { returnTo, backIcon } from '../ui/navigation.js';
 import { openSeasonAwards } from '../ui/awards.js';
 import { ratingGuideHtml, ratingGuideWhatsAppUrl } from "../ui/rating_guide.js";
-import { badgeBoostLegend, badgeBoostNameLabel, customBadgeIcons, hasMatchBadgeBoost, loadMatchBadgeBoosts, playerBadgeCatalogueEntries, playerBadgeCatalogueHref, playerBadgeCatalogueShareUrl, playerBadgeIcon, playerBadgeIconPath } from "../ui/player_badges.js";
+import { badgeBoostLegend, badgeBoostNameLabel, customBadgeIcons, hasMatchBadgeBoost, loadMatchBadgeBoosts, playerBadgeCatalogueEntries, playerBadgeCatalogueHref, playerBadgeIcon, playerBadgeIconPath } from "../ui/player_badges.js";
 import { drawFcCard } from "../ui/fc_card.js";
 import { mountTeamField, positionMap, positionRows, defaultPositions, fieldPositionCode } from "../ui/team_field.js";
 // src/pages/admin.js
@@ -1356,13 +1356,9 @@ function renderAdminShell(root, view) {
       <div class="badgeDeskActions">
         <button class="btn primary" id="createCustomBadge" type="button" aria-haspopup="dialog">Create custom badge</button>
         <a class="btn" id="viewBadgeCatalogue" href="${playerBadgeCatalogueHref()}">View badge catalogue</a>
-        <a class="btn whatsappBtn" id="shareBadgeCatalogue" href="${escapeHtml(playerBadgeCatalogueShareUrl())}" target="_blank" rel="noopener noreferrer">Share badge catalogue</a>
       </div>
-      <div class="field">
-        <label class="field__label" for="badgePlayerSearch">Search players</label>
-        <input class="input" id="badgePlayerSearch" type="search" placeholder="Search by player name" autocomplete="off" />
-      </div>
-      <p class="small" id="badgePlayerStatus" role="status"></p>
+      <p class="small" id="badgeAwardHint" hidden>Choose an active season to award badges.</p>
+      ${playerSearchToolbar("badgePlayerSearch", "Search players by name or phone")}
       <div id="badgePlayerResults"></div>
 
     <dialog class="fcLogicDialog" id="customBadgeDialog" aria-labelledby="customBadgeTitle">
@@ -1805,7 +1801,6 @@ function bindSeasonSelector(root, routeToken) {
 
 function bindBadgesWorkspace(root, routeToken) {
   const catalogue = root.querySelector("#viewBadgeCatalogue");
-  const share = root.querySelector("#shareBadgeCatalogue");
   const create = root.querySelector("#createCustomBadge");
   const dialog = root.querySelector("#customBadgeDialog");
   const form = dialog.querySelector("form");
@@ -1814,13 +1809,6 @@ function bindBadgesWorkspace(root, routeToken) {
   const status = dialog.querySelector("[data-custom-badge-status]");
   const season = MEM.seasons.find(item => item.seasonId === MEM.selectedSeasonId);
   catalogue.href = playerBadgeCatalogueHref(season?.seasonId);
-  const refreshShare = async () => {
-    share.href = catalogue.href;
-    const data = await API.seasonBadgeCatalogue(season?.seasonId);
-    if (stillOnAdmin(routeToken) && season?.seasonId === MEM.selectedSeasonId && data?.ok) {
-      share.href = playerBadgeCatalogueShareUrl(data);
-    }
-  };
   create.disabled = !season || season.status !== "OPEN" || season.positionRatingRules === 0;
   create.onclick = () => {
     form.reset();
@@ -1847,9 +1835,7 @@ function bindBadgesWorkspace(root, routeToken) {
     form.reset();
     status.textContent = `${result.badge.name} added to ${season.name}. It’s ready to award.`;
     form.elements.name.focus();
-    await refreshShare();
   };
-  refreshShare();
   renderBadgePlayers(root, routeToken, season?.seasonId || "");
 }
 
@@ -2606,18 +2592,93 @@ function openManageBadgesDialog(root, playerName) {
   load();
 }
 
+function playerSearchToolbar(searchId, label, value = "") {
+  return `<div class="usersToolbar">
+    <label class="usersSearch" for="${searchId}">
+      <span class="usersSearch__icon" aria-hidden="true">⌕</span>
+      <input id="${searchId}" type="search" aria-label="${label}" placeholder="Find a player…" value="${escapeHtml(value)}" autocomplete="off" />
+    </label>
+    <div class="usersToolbar__meta">
+      <span data-player-search-summary aria-live="polite"></span>
+      <div class="usersPager" hidden>
+        <button type="button" data-player-page="-1" aria-label="Previous page">←</button>
+        <span data-player-page-number></span>
+        <button type="button" data-player-page="1" aria-label="Next page">→</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function playerRosterIdentity(user, isSelf = false) {
+  const initial = String(user.name || "?").trim().charAt(0).toUpperCase();
+  const injured = String(user.playerStatus || "").toUpperCase() === "INJURED";
+  return `<span class="userRow__avatar" aria-hidden="true">${escapeHtml(initial)}</span>
+    <div class="userRow__identity">
+      <strong>${escapeHtml(user.name)}${injured ? ' <span title="Injured" aria-label="Injured">🩹</span>' : ""}${isSelf ? ' <span class="userRow__you">You</span>' : ""}</strong>
+      <span>${escapeHtml(user.phone || "No phone number")}</span>
+    </div>`;
+}
+
+function bindPlayerSearch(toolbar, results, getUsers, state, renderRow, rosterLabel) {
+  const search = toolbar.querySelector("input");
+  const summary = toolbar.querySelector("[data-player-search-summary]");
+  const pager = toolbar.querySelector(".usersPager");
+  const previous = pager.querySelector('[data-player-page="-1"]');
+  const next = pager.querySelector('[data-player-page="1"]');
+  const pageNumber = pager.querySelector("[data-player-page-number]");
+
+  const renderResults = () => {
+    const query = search.value.trim().toLowerCase();
+    const matching = getUsers().filter(user => !query || String(user.name || "").toLowerCase().includes(query)
+      || String(user.phone || "").toLowerCase().includes(query));
+    const pageSize = Number(state.pageSize) || 20;
+    const pages = Math.max(1, Math.ceil(matching.length / pageSize));
+    state.page = Math.min(Math.max(1, state.page), pages);
+    const start = (state.page - 1) * pageSize;
+    const pageItems = matching.slice(start, start + pageSize);
+    const label = query ? "result" : rosterLabel;
+    summary.textContent = `${matching.length} ${label}${matching.length === 1 ? "" : "s"}`;
+    pager.hidden = pages === 1;
+    previous.disabled = state.page === 1;
+    next.disabled = state.page === pages;
+    pageNumber.textContent = `${state.page} / ${pages}`;
+    pageNumber.setAttribute("aria-label", `Page ${state.page} of ${pages}`);
+    results.innerHTML = pageItems.length
+      ? `<div class="usersList" role="list">${pageItems.map(renderRow).join("")}</div>`
+      : '<div class="usersEmpty"><strong>No players found</strong><span>Try a different name or phone number.</span></div>';
+  };
+
+  search.oninput = () => {
+    state.q = search.value;
+    state.page = 1;
+    renderResults();
+  };
+  pager.onclick = event => {
+    const button = event.target.closest("[data-player-page]");
+    if (!button || button.disabled) return;
+    state.page += Number(button.dataset.playerPage);
+    renderResults();
+    if (button.disabled) (button === previous ? next : previous).focus();
+  };
+  renderResults();
+  return renderResults;
+}
+
 async function renderBadgePlayers(root, routeToken, seasonId) {
   const search = root.querySelector("#badgePlayerSearch");
-  const status = root.querySelector("#badgePlayerStatus");
+  const toolbar = search.closest(".usersToolbar");
+  const status = toolbar.querySelector("[data-player-search-summary]");
+  const pager = toolbar.querySelector(".usersPager");
   const results = root.querySelector("#badgePlayerResults");
   const isCurrent = () => stillOnAdmin(routeToken) && seasonId === (MEM.selectedSeasonId || "");
   const canAward = activeBadgeSeasons().some(season => season.seasonId === seasonId);
-  const pageSize = 20;
-  let limit = pageSize;
+  root.querySelector("#badgeAwardHint").hidden = canAward;
   let users;
   status.textContent = "Loading players…";
   results.replaceChildren();
   search.oninput = null;
+  pager.hidden = true;
+  pager.onclick = null;
   results.onclick = null;
   try {
     users = await getUsersCached();
@@ -2633,32 +2694,24 @@ async function renderBadgePlayers(root, routeToken, seasonId) {
     return;
   }
   if (!isCurrent()) return;
-  const names = (Array.isArray(users) ? users : []).map(user => user?.name).filter(name => typeof name === "string" && name.trim());
-  const renderResults = () => {
-    const query = search.value.trim().toLowerCase();
-    const matching = names.filter(name => name.toLowerCase().includes(query));
-    const seasonNote = canAward ? "" : " Choose an active season to award badges.";
-    status.textContent = matching.length ? `${matching.length} ${matching.length === 1 ? "player" : "players"}.${seasonNote}` : "No players found.";
-    results.innerHTML = matching.length ? `<ul class="badgePlayerList">${matching.slice(0, limit).map(name => `
-      <li><strong>${escapeHtml(name)}</strong><div class="badgePlayerList__actions">
-        <button class="btn primary" type="button" data-award-badge="${encodeURIComponent(name)}" aria-label="Award a badge to ${escapeHtml(name)}" ${canAward ? "" : "disabled"}>Award badge</button>
-        <button class="btn" type="button" data-manage-badges="${encodeURIComponent(name)}" aria-label="Manage badges for ${escapeHtml(name)}" ${seasonId ? "" : "disabled"}>Manage badges</button>
-      </div></li>`).join("")}</ul>
-      ${matching.length > limit ? '<button class="btn" type="button" data-more-badge-players>Show more players</button>' : ""}` : "";
-  };
-  search.oninput = () => { limit = pageSize; renderResults(); };
+  const roster = (Array.isArray(users) ? users : []).filter(user => typeof user?.name === "string" && user.name.trim());
+  bindPlayerSearch(toolbar, results, () => roster, { page: 1, pageSize: 20 }, user => {
+    const name = escapeHtml(user.name);
+    const encodedName = encodeURIComponent(user.name);
+    return `<article class="userRow userRow--badges" role="listitem">
+      ${playerRosterIdentity(user)}
+      <div class="usersActions">
+        <button class="userAction userAction--award" type="button" data-award-badge="${encodedName}" aria-label="Award a badge to ${name}" ${canAward ? "" : "disabled"}>Award badge</button>
+        <button class="userAction" type="button" data-manage-badges="${encodedName}" aria-label="Manage badges for ${name}" ${seasonId ? "" : "disabled"}>Manage badges</button>
+      </div>
+    </article>`;
+  }, "player");
   results.onclick = event => {
     const button = event.target.closest("button");
     if (!button || !isCurrent()) return;
-    if (button.hasAttribute("data-more-badge-players")) {
-      const previousLimit = limit;
-      limit += pageSize;
-      renderResults();
-      results.querySelectorAll(".badgePlayerList > li")[previousLimit]?.querySelector("button:not([disabled])")?.focus();
-    } else if (button.dataset.awardBadge) openPlayerBadgeDialog(root, decodeURIComponent(button.dataset.awardBadge));
+    if (button.dataset.awardBadge) openPlayerBadgeDialog(root, decodeURIComponent(button.dataset.awardBadge));
     else if (button.dataset.manageBadges) openManageBadgesDialog(root, decodeURIComponent(button.dataset.manageBadges));
   };
-  renderResults();
 }
 
 async function renderUsers(root, opts = {}) {
@@ -2688,83 +2741,30 @@ async function renderUsers(root, opts = {}) {
   }
   users = users || [];
   area.innerHTML = `
-    <div class="usersToolbar">
-      <label class="usersSearch" for="userSearch">
-        <span class="usersSearch__icon" aria-hidden="true">⌕</span>
-        <input id="userSearch" type="search" aria-label="Search users by name or phone" placeholder="Find a player…" value="${escapeHtml(state.q || "")}" autocomplete="off" />
-      </label>
-      <div class="usersToolbar__meta">
-        <span id="usersSummary" aria-live="polite"></span>
-        <div id="usersPager" class="usersPager"></div>
-      </div>
-    </div>
+    ${playerSearchToolbar("userSearch", "Search users by name or phone", state.q || "")}
     <div id="usersResults"></div>
   `;
 
   const results = area.querySelector("#usersResults");
-  const pager = area.querySelector("#usersPager");
-  const summary = area.querySelector("#usersSummary");
-
-  function renderResults() {
-    const q = String(state.q || "").trim().toLowerCase();
-    const filtered = q ? users.filter(u => String(u.name || "").toLowerCase().includes(q) || String(u.phone || "").toLowerCase().includes(q)) : users;
-    const total = filtered.length;
-    const pageSize = Number(state.pageSize) || 20;
-    const pages = Math.max(1, Math.ceil(total / pageSize));
-    state.page = Math.min(Math.max(1, state.page), pages);
-    const start = (state.page - 1) * pageSize;
-    const pageItems = filtered.slice(start, start + pageSize);
-
-    pager.innerHTML = pages > 1 ? `
-      <button type="button" id="usersPrev" aria-label="Previous page" ${state.page <= 1 ? "disabled" : ""}>←</button>
-      <span aria-label="Page ${state.page} of ${pages}">${state.page} / ${pages}</span>
-      <button type="button" id="usersNext" aria-label="Next page" ${state.page >= pages ? "disabled" : ""}>→</button>
-    ` : "";
-    summary.textContent = q ? `${total} ${total === 1 ? "result" : "results"}` : `${total} ${total === 1 ? "member" : "members"}`;
-    results.innerHTML = pageItems.length ? `
-      <div class="usersList" role="list">
-        ${pageItems.map(u => {
-            const isSelf = meNameLower && String(u.name || "").trim().toLowerCase() === meNameLower;
-            const isAdmin = Number(u.isAdmin) === 1;
-            const toggleDisabled = !canToggleAdmin || isSelf;
-            const toggleTitle = !canToggleAdmin
-              ? "Only admins can change admin rights"
-              : (isSelf ? "You cannot change your own admin access" : (isAdmin ? "Remove admin access" : "Grant admin access"));
-            const initial = String(u.name || "?").trim().charAt(0).toUpperCase();
-            const playerStatus = String(u.playerStatus || "ACTIVE").toUpperCase();
-            return `
-              <article class="userRow" role="listitem">
-                <span class="userRow__avatar" aria-hidden="true">${escapeHtml(initial)}</span>
-                <div class="userRow__identity">
-                  <strong>${escapeHtml(u.name)}${playerStatus === "INJURED" ? ` <span title="Injured" aria-label="Injured">🩹</span>` : ""}${isSelf ? ` <span class="userRow__you">You</span>` : ""}</strong>
-                  <span>${escapeHtml(u.phone || "No phone number")}</span>
-                </div>
-                <span class="userRole ${isAdmin ? "userRole--admin" : ""}">${isAdmin ? "Admin" : "Member"}</span>
-                <div class="usersActions">
-                  <label class="userStatus"><span class="visuallyHidden">Status for ${escapeHtml(u.name)}</span><select class="userStatus__select" data-user-status="${encodeURIComponent(u.name)}" aria-label="Status for ${escapeHtml(u.name)}">${["ACTIVE","INJURED","UNAVAILABLE","INACTIVE"].map(status => `<option value="${status}" ${status === playerStatus ? "selected" : ""}>${status[0] + status.slice(1).toLowerCase()}</option>`).join("")}</select></label>
-                  <button class="userAction" data-toggle-admin="${encodeURIComponent(u.name)}" ${toggleDisabled ? "disabled" : ""} title="${toggleTitle}">${isAdmin ? "Revoke admin" : "Make admin"}</button>
-                  <button class="userAction" data-reset-pass="${encodeURIComponent(u.name)}" title="Change password">Password</button>
-                  <button class="userAction userAction--danger" data-del-user="${encodeURIComponent(u.name)}" ${isSelf ? "disabled" : ""} title="${isSelf ? "You cannot delete your own admin account" : "Delete user"}">Delete</button>
-                </div>
-              </article>`;
-          }).join("")}
+  const renderResults = bindPlayerSearch(area.querySelector(".usersToolbar"), results, () => users, state, u => {
+    const isSelf = meNameLower && String(u.name || "").trim().toLowerCase() === meNameLower;
+    const isAdmin = Number(u.isAdmin) === 1;
+    const toggleDisabled = !canToggleAdmin || isSelf;
+    const toggleTitle = !canToggleAdmin
+      ? "Only admins can change admin rights"
+      : (isSelf ? "You cannot change your own admin access" : (isAdmin ? "Remove admin access" : "Grant admin access"));
+    const playerStatus = String(u.playerStatus || "ACTIVE").toUpperCase();
+    return `<article class="userRow" role="listitem">
+      ${playerRosterIdentity(u, isSelf)}
+      <span class="userRole ${isAdmin ? "userRole--admin" : ""}">${isAdmin ? "Admin" : "Member"}</span>
+      <div class="usersActions">
+        <label class="userStatus"><span class="visuallyHidden">Status for ${escapeHtml(u.name)}</span><select class="userStatus__select" data-user-status="${encodeURIComponent(u.name)}" aria-label="Status for ${escapeHtml(u.name)}">${["ACTIVE","INJURED","UNAVAILABLE","INACTIVE"].map(status => `<option value="${status}" ${status === playerStatus ? "selected" : ""}>${status[0] + status.slice(1).toLowerCase()}</option>`).join("")}</select></label>
+        <button class="userAction" data-toggle-admin="${encodeURIComponent(u.name)}" ${toggleDisabled ? "disabled" : ""} title="${toggleTitle}">${isAdmin ? "Revoke admin" : "Make admin"}</button>
+        <button class="userAction" data-reset-pass="${encodeURIComponent(u.name)}" title="Change password">Password</button>
+        <button class="userAction userAction--danger" data-del-user="${encodeURIComponent(u.name)}" ${isSelf ? "disabled" : ""} title="${isSelf ? "You cannot delete your own admin account" : "Delete user"}">Delete</button>
       </div>
-    ` : `<div class="usersEmpty"><strong>No players found</strong><span>Try a different name or phone number.</span></div>`;
-  }
-
-  const search = area.querySelector("#userSearch");
-  search.oninput = () => {
-    state.q = search.value;
-    state.page = 1;
-    renderResults();
-  };
-
-  pager.onclick = (event) => {
-    if (event.target.closest("#usersPrev")) state.page = Math.max(1, state.page - 1);
-    else if (event.target.closest("#usersNext")) state.page += 1;
-    else return;
-    renderResults();
-  };
+    </article>`;
+  }, "member");
 
   results.onclick = async (event) => {
     const btn = event.target.closest("button");
@@ -2837,7 +2837,6 @@ async function renderUsers(root, opts = {}) {
     renderResults();
   };
 
-  renderResults();
 }
 
 function bindUserMgmt(root, routeToken) {
