@@ -21,3 +21,40 @@ export function cardPlayerBadges(card) {
     Object.hasOwn(playerBadgeCatalog, code) && Number.isSafeInteger(count) && count > 0
       ? [{ code, count, name: playerBadgeCatalog[code][0] }] : []);
 }
+
+export const playerBadgeCatalogueRoute = '#/badges';
+
+const badgeBoostText = 'Each badge doubles positive rating bonuses for the player’s next three matches played. Repeat awards add three more matches at 2×. Standard deductions and the rating cap still apply.';
+
+export function playerBadgeCatalogueShareUrl() {
+  const catalogueUrl = new URL('./', location.href);
+  catalogueUrl.hash = playerBadgeCatalogueRoute;
+  const lines = Object.values(playerBadgeCatalog).map(([name, description]) => `• *${name}* — ${description}`);
+  const text = [
+    '🏅 *Manor Lakes SC badge catalogue*',
+    '',
+    ...lines,
+    '',
+    badgeBoostText,
+    '',
+    'See all badge icons and details',
+    catalogueUrl.href,
+  ].join('\n');
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+
+export function renderPlayerBadgesPage(root) {
+  root.innerHTML = `<section class="card ratingGuide badgeCatalogue" aria-labelledby="badgeCatalogueTitle">
+    <header class="badgeCatalogue__head">
+      <h1 class="h1" id="badgeCatalogueTitle">Badge catalogue</h1>
+      <a class="btn whatsappBtn" href="${playerBadgeCatalogueShareUrl()}" target="_blank" rel="noopener noreferrer">Share to WhatsApp</a>
+    </header>
+    <p class="badgeCatalogue__boost">${badgeBoostText}</p>
+    <ul class="badgeCatalogue__list">
+      ${Object.entries(playerBadgeCatalog).map(([code, [name, description]]) => `<li>
+        <svg viewBox="0 0 24 24" aria-hidden="true">${playerBadgeIcon(code)}</svg>
+        <div><h2>${name}</h2><p>${description}</p></div>
+      </li>`).join('')}
+    </ul>
+  </section>`;
+}

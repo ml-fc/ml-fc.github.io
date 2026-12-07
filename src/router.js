@@ -7,6 +7,7 @@ import { renderCaptainPage } from "./pages/captain.js";
 import { renderLoginPage } from "./pages/login.js";
 import { renderSeasonPage } from "./pages/season.js";
 import { renderRatingGuidePage } from "./ui/rating_guide.js";
+import { renderPlayerBadgesPage, playerBadgeCatalogueRoute } from "./ui/player_badges.js";
 import { getToken, getCachedUser, refreshMe } from "./auth.js";
 
 const ROUTES = {
@@ -18,6 +19,7 @@ const ROUTES = {
   "#/login": renderLoginPage,
   "#/season": renderSeasonPage,
   "#/rating-guide": renderRatingGuidePage,
+  [playerBadgeCatalogueRoute]: renderPlayerBadgesPage,
 };
 
 const PAGE_CONTAINERS = {};   // route -> div
@@ -85,8 +87,9 @@ async function renderRoute() {
   // Auth guard
   const hasToken = !!getToken();
   let route = ROUTES[path] ? path : (hasToken ? "#/match" : "#/login");
+  const publicGuide = route === "#/rating-guide" || route === playerBadgeCatalogueRoute;
 
-  if (!hasToken && !["#/login", "#/leaderboard", "#/rating-guide"].includes(route)) {
+  if (!hasToken && !publicGuide && !["#/login", "#/leaderboard"].includes(route)) {
     const returnHash = (fullHash.startsWith("#/match") || fullHash.startsWith("#/awards")) ? fullHash : "";
     window.location.hash = returnHash ? `#/login?return=${encodeURIComponent(returnHash)}` : "#/login";
     return;
@@ -100,7 +103,7 @@ async function renderRoute() {
   }
   const isSuperAdmin = String(user?.name || "").trim().toLowerCase() === "admin";
   const profileIncomplete = user && (!String(user.photoUrl || "").trim() || (!isSuperAdmin && (!String(user.phone || "").trim() || !String(user.email || "").trim() || !String(user.emailVerifiedAt || "").trim())));
-  if (hasToken && profileIncomplete && route !== "#/login" && route !== "#/rating-guide") {
+  if (hasToken && profileIncomplete && route !== "#/login" && !publicGuide) {
     const returnHash = (fullHash.startsWith("#/match") || fullHash.startsWith("#/awards")) ? fullHash : "";
     window.location.hash = returnHash ? `#/login?profile=required&return=${encodeURIComponent(returnHash)}` : "#/login?profile=required";
     return;

@@ -2871,10 +2871,23 @@ body[data-weekly-theme] textarea:focus-visible { outline:none; box-shadow:var(--
 .fcPlayerBadges b { color: #f1d787; }
 .fcBadgeBoost { margin: 0; padding: 6px 10px; border-radius: 6px; color: #edffef; background: #165942; font-size: 13px; }
 .playerBadgePreview { display: flex; align-items: center; gap: 8px; }
-#playerBadgeDialog [hidden] { display: none; }
+#playerBadgeDialog [hidden], #manageBadgeDialog [hidden] { display: none; }
 .badgeAnnouncementImage { display: block; width: min(100%, 270px); height: auto; margin: 0 auto 14px; border-radius: 8px; }
 .badgeAnnouncementActions { display: flex; flex-wrap: wrap; gap: 8px; }
 .badgeAnnouncementActions .btn { min-height: 44px; }
+.badgeCatalogue__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.badgeCatalogue__head .btn { min-height: 44px; }
+.badgeCatalogue__boost { margin: 14px 0; padding: 10px 12px; line-height: 1.5; border-left: 3px solid #d9bf78; background: #e9f1ef; color: #193e40; }
+.badgeCatalogue__list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 9px; margin: 0; padding: 0; list-style: none; }
+.badgeCatalogue__list li { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border: 1px solid #c5d6d5; border-radius: 8px; }
+.badgeCatalogue__list svg { width: 36px; height: 36px; flex: 0 0 36px; padding: 7px; border-radius: 50%; color: #fff1bc; background: #173b40; }
+.badgeCatalogue__list h2 { margin: 0 0 3px; font-size: 15px; }
+.badgeCatalogue__list p { margin: 0; font-size: 13px; line-height: 1.45; }
+.fcLogicDialog__scroll .manageBadgeList { margin: 0; padding: 0; list-style: none; }
+.manageBadgeList li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #d8e3e8; }
+.manageBadgeList small { display: block; }
+.manageBadgeList__actions { display: flex; gap: 6px; }
+.manageBadgeList .btn { min-height: 44px; flex: 0 0 auto; }
 .usersActions { flex-wrap: wrap; }
 .seasonMatchRow__adjustment, .seasonMatchRow__ratingNote {
   grid-column: 2 / -1;

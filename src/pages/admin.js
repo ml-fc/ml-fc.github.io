@@ -3,7 +3,7 @@ import { matchGroundHtml, matchGroundText, groundValidation } from "../ui/match_
 import { returnTo, backIcon } from '../ui/navigation.js';
 import { openSeasonAwards } from '../ui/awards.js';
 import { ratingGuideHtml, ratingGuideWhatsAppUrl } from "../ui/rating_guide.js";
-import { playerBadgeCatalog, playerBadgeIcon } from "../ui/player_badges.js";
+import { playerBadgeCatalog, playerBadgeIcon, playerBadgeCatalogueShareUrl } from "../ui/player_badges.js";
 import { drawFcCard } from "../ui/fc_card.js";
 import { mountTeamField, positionMap, positionRows, defaultPositions, fieldPositionCode } from "../ui/team_field.js";
 // src/pages/admin.js
@@ -1256,6 +1256,18 @@ function matchRowHtml(m, view) {
   `;
 }
 
+function badgeAnnouncementMarkup() {
+  return `<p data-badge-announcement-status role="status" hidden></p>
+    <img class="badgeAnnouncementImage" data-badge-image width="1080" height="1350" alt="" hidden />
+    <div class="badgeAnnouncementActions">
+      <button class="btn whatsappBtn" data-badge-share type="button" hidden>Share card to WhatsApp</button>
+      <a class="btn gray" data-badge-download hidden>Download card image</a>
+      <a class="btn whatsappBtn" data-badge-whatsapp target="_blank" rel="noopener noreferrer" hidden>Open WhatsApp</a>
+      <button class="btn gray" data-badge-retry type="button" hidden>Retry card preview</button>
+    </div>
+    <p class="small" data-badge-help hidden></p>`;
+}
+
 function renderAdminShell(root, view) {
   root.innerHTML = `
     <div class="card" id="adminHeaderCard">
@@ -1345,14 +1357,22 @@ function renderAdminShell(root, view) {
             <button class="btn primary" type="submit">Award badge</button>
           </form>
           <p data-badge-status role="status"></p>
-          <img class="badgeAnnouncementImage" data-badge-image width="1080" height="1350" alt="" hidden />
-          <div class="badgeAnnouncementActions">
-            <button class="btn whatsappBtn" data-badge-share type="button" hidden>Share card to WhatsApp</button>
-            <a class="btn gray" data-badge-download hidden>Download card image</a>
-            <a class="btn whatsappBtn" data-badge-whatsapp target="_blank" rel="noopener noreferrer" hidden>Open WhatsApp</a>
-            <button class="btn gray" data-badge-retry type="button" hidden>Retry card preview</button>
-          </div>
-          <p class="small" data-badge-help hidden></p>
+          ${badgeAnnouncementMarkup()}
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="fcLogicDialog" id="manageBadgeDialog" aria-labelledby="manageBadgeTitle">
+      <div class="fcLogicDialog__sheet">
+        <header><h2 class="h1" id="manageBadgeTitle">Manage badges</h2><button type="button" class="fcLogicDialog__close" aria-label="Close">×</button></header>
+        <div class="fcLogicDialog__scroll">
+          <p data-manage-badge-player></p>
+          <div class="field"><label class="field__label" for="manageBadgeSeason">Season</label><select class="input" id="manageBadgeSeason"></select></div>
+          <p>Removing an award takes one badge off the season card and cancels its unused boost. Points already earned are kept.</p>
+          <a class="btn whatsappBtn" href="${escapeHtml(playerBadgeCatalogueShareUrl())}" target="_blank" rel="noopener noreferrer">Share badge catalogue</a>
+          <div data-manage-badges></div>
+          <p data-manage-badge-status role="status"></p>
+          ${badgeAnnouncementMarkup()}
         </div>
       </div>
     </dialog>
@@ -2256,6 +2276,75 @@ async function badgeAnnouncementFile(card, award) {
   return new File([blob], `mlsc-${slug(playerName) || "player"}-${slug(badge.name) || "badge"}.png`, { type: "image/png" });
 }
 
+function bindBadgeAnnouncement(dialog) {
+  const status = dialog.querySelector("[data-badge-announcement-status]");
+  const image = dialog.querySelector("[data-badge-image]");
+  const share = dialog.querySelector("[data-badge-share]");
+  const download = dialog.querySelector("[data-badge-download]");
+  const whatsapp = dialog.querySelector("[data-badge-whatsapp]");
+  const retry = dialog.querySelector("[data-badge-retry]");
+  const help = dialog.querySelector("[data-badge-help]");
+  let imageUrl;
+  let revision = 0;
+  const reset = () => {
+    revision++;
+    if (imageUrl) URL.revokeObjectURL(imageUrl);
+    imageUrl = null;
+    for (const item of [status, image, share, download, whatsapp, retry, help]) item.hidden = true;
+    image.removeAttribute("src");
+    download.removeAttribute("href");
+    whatsapp.removeAttribute("href");
+  };
+  const showDownload = () => {
+    share.hidden = true;
+    download.hidden = false;
+    whatsapp.hidden = false;
+    help.textContent = "Download the card image, then attach it to the WhatsApp draft.";
+    help.hidden = false;
+    download.focus();
+  };
+  const prepare = async award => {
+    reset();
+    const request = revision;
+    const isCurrent = () => dialog.open && request === revision;
+    const { playerName, badge, seasonName, seasonId } = award;
+    const text = `🏅 *${playerName} earned ${badge.name}!*\n${seasonName} · Manor Lakes SC\n\nBadge reward · ${badge.boostMatches} matches with 2× positive rating bonuses.`;
+    status.hidden = false;
+    status.textContent = "Preparing the card image…";
+    retry.onclick = () => prepare(award);
+    try {
+      const cardResult = await API.playerFcCard(seasonId, playerName);
+      if (!isCurrent()) return;
+      if (!cardResult?.ok || !cardResult.card) throw new Error("Could not load the season card.");
+      const file = await badgeAnnouncementFile(cardResult.card, award);
+      if (!isCurrent()) return;
+      status.hidden = true;
+      imageUrl = URL.createObjectURL(file);
+      image.src = imageUrl;
+      image.alt = `${playerName}’s season card and ${badge.name} badge`;
+      image.hidden = false;
+      download.href = imageUrl;
+      download.download = file.name;
+      whatsapp.href = `https://wa.me/?text=${encodeURIComponent(text)}`;
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        share.hidden = false;
+        share.onclick = async () => {
+          try { await navigator.share({ text, files: [file] }); }
+          catch (error) { if (error?.name !== "AbortError" && isCurrent()) showDownload(); }
+        };
+        share.focus();
+      } else showDownload();
+    } catch {
+      if (!isCurrent()) return;
+      status.textContent = "The card preview could not be prepared.";
+      retry.hidden = false;
+      retry.focus();
+    }
+  };
+  reset();
+  return { reset, prepare };
+}
+
 function openPlayerBadgeDialog(root, playerName) {
   const dialog = root.querySelector("#playerBadgeDialog");
   const form = dialog.querySelector("form");
@@ -2265,18 +2354,12 @@ function openPlayerBadgeDialog(root, playerName) {
   const preview = form.querySelector(".playerBadgePreview");
   const submit = form.querySelector('button[type="submit"]');
   const status = dialog.querySelector("[data-badge-status]");
-  const image = dialog.querySelector("[data-badge-image]");
-  const share = dialog.querySelector("[data-badge-share]");
-  const download = dialog.querySelector("[data-badge-download]");
-  const whatsapp = dialog.querySelector("[data-badge-whatsapp]");
-  const retry = dialog.querySelector("[data-badge-retry]");
-  const help = dialog.querySelector("[data-badge-help]");
+  const announcement = bindBadgeAnnouncement(dialog);
   const dateParts = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Melbourne", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
   const { year, month, day } = Object.fromEntries(dateParts.map(part => [part.type, part.value]));
   const today = `${year}-${month}-${day}`;
   const seasons = MEM.seasons.filter(item => item.status === "OPEN" && item.positionRatingRules !== 0 && item.startDate <= today && today <= item.endDate);
   let request;
-  let imageUrl;
   let active = true;
   dialog.querySelector("[data-badge-player]").textContent = playerName;
   season.replaceChildren(...seasons.map(item => new Option(item.name, item.seasonId)));
@@ -2284,16 +2367,12 @@ function openPlayerBadgeDialog(root, playerName) {
   badge.value = "";
   preview.hidden = true;
   form.hidden = !seasons.length;
-  for (const item of [image, share, download, whatsapp, retry, help]) item.hidden = true;
-  image.removeAttribute("src");
-  download.removeAttribute("href");
-  whatsapp.removeAttribute("href");
   status.textContent = seasons.length ? "" : "An active season with position ratings is required to award a badge.";
   close.onclick = () => dialog.close();
   dialog.oncancel = event => { if (submit.disabled) event.preventDefault(); };
   dialog.onclose = () => {
     active = false;
-    if (imageUrl) URL.revokeObjectURL(imageUrl);
+    announcement.reset();
   };
   badge.onchange = () => {
     const option = playerBadgeCatalog[badge.value];
@@ -2317,52 +2396,86 @@ function openPlayerBadgeDialog(root, playerName) {
       return;
     }
     form.hidden = true;
-    const confirmation = `${result.playerName} earned ${result.badge.name}.`;
-    const text = `🏅 *${result.playerName} earned ${result.badge.name}!*\n${result.seasonName} · Manor Lakes SC\n\nThis award adds ${result.badge.boostMatches} matches with 2× positive rating bonuses.`;
-    const showDownload = () => {
-      share.hidden = true;
-      download.hidden = false;
-      whatsapp.hidden = false;
-      help.textContent = "Download the card image, then attach it to the WhatsApp draft.";
-      help.hidden = false;
-      download.focus();
-    };
-    const prepare = async () => {
-      retry.hidden = true;
-      status.textContent = `${confirmation} Preparing the card image…`;
-      try {
-        const cardResult = await API.playerFcCard(result.seasonId, result.playerName);
-        if (!cardResult?.ok || !cardResult.card) throw new Error("Could not load the season card.");
-        const file = await badgeAnnouncementFile(cardResult.card, result);
-        if (!active || !dialog.open) return;
-        status.textContent = confirmation;
-        imageUrl = URL.createObjectURL(file);
-        image.src = imageUrl;
-        image.alt = `${result.playerName}’s season card and ${result.badge.name} badge`;
-        image.hidden = false;
-        download.href = imageUrl;
-        download.download = file.name;
-        whatsapp.href = `https://wa.me/?text=${encodeURIComponent(text)}`;
-        if (navigator.share && navigator.canShare?.({ files: [file] })) {
-          share.hidden = false;
-          share.onclick = async () => {
-            try { await navigator.share({ text, files: [file] }); }
-            catch (error) { if (error?.name !== "AbortError" && active && dialog.open) showDownload(); }
-          };
-          share.focus();
-        } else showDownload();
-      } catch {
-        if (!active || !dialog.open) return;
-        status.textContent = `${confirmation} The card preview could not be prepared.`;
-        retry.hidden = false;
-        retry.focus();
-      }
-    };
-    retry.onclick = prepare;
-    await prepare();
+    status.textContent = `${result.playerName} earned ${result.badge.name}.`;
+    await announcement.prepare(result);
   };
   dialog.showModal();
   (seasons.length ? badge : close).focus();
+}
+
+function openManageBadgesDialog(root, playerName) {
+  const dialog = root.querySelector("#manageBadgeDialog");
+  const close = dialog.querySelector(".fcLogicDialog__close");
+  const season = dialog.querySelector("#manageBadgeSeason");
+  const list = dialog.querySelector("[data-manage-badges]");
+  const status = dialog.querySelector("[data-manage-badge-status]");
+  const announcement = bindBadgeAnnouncement(dialog);
+  const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Melbourne" });
+  let revision = 0;
+  dialog.querySelector("[data-manage-badge-player]").textContent = playerName;
+  season.replaceChildren(...MEM.seasons.map(item => new Option(item.name, item.seasonId)));
+  if (MEM.selectedSeasonId) season.value = MEM.selectedSeasonId;
+  status.textContent = "";
+  close.onclick = () => dialog.close();
+  dialog.onclose = () => { revision++; announcement.reset(); };
+  const load = async (success = "") => {
+    const selected = season.value;
+    const current = ++revision;
+    announcement.reset();
+    list.replaceChildren();
+    status.textContent = selected ? "Loading badges…" : "No seasons available.";
+    if (!selected) return;
+    const result = await API.adminPlayerBadges(selected, playerName);
+    if (!dialog.open || current !== revision) return;
+    if (!result?.ok) {
+      status.textContent = result?.error || "The badges could not be loaded.";
+      const retry = document.createElement("button");
+      retry.className = "btn gray";
+      retry.type = "button";
+      retry.textContent = "Try again";
+      retry.onclick = () => load(success);
+      list.append(retry);
+      return;
+    }
+    const badges = Array.isArray(result.badges) ? result.badges : [];
+    status.textContent = success || (badges.length ? "" : "No badges awarded in this season.");
+    const rows = document.createElement("ul");
+    rows.className = "manageBadgeList";
+    for (const item of badges) {
+      const row = document.createElement("li");
+      const date = new Date(item.awardedAt);
+      const displayDate = Number.isFinite(date.getTime()) ? dateFormat.format(date) : "Date unavailable";
+      row.innerHTML = `<div><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(displayDate)}</small></div>
+        <div class="manageBadgeList__actions"><button class="btn gray" type="button">Share</button><button class="btn dangerGhost" type="button">Remove</button></div>`;
+      const [share, remove] = row.querySelectorAll("button");
+      share.setAttribute("aria-label", `Share ${item.name} awarded ${displayDate}`);
+      share.onclick = () => announcement.prepare({
+        playerName, seasonId: selected, seasonName: season.selectedOptions[0]?.textContent || "Season",
+        badge: { name: item.name, code: item.badgeCode, boostMatches: result.boostMatchesPerAward },
+      });
+      remove.setAttribute("aria-label", `Remove ${item.name} awarded ${displayDate}`);
+      remove.onclick = async () => {
+        if (!confirm(`Remove this ${item.name} award from ${playerName}? Points already earned will be kept.`)) return;
+        for (const button of rows.querySelectorAll("button")) button.disabled = true;
+        season.disabled = true;
+        status.textContent = "Removing badge…";
+        const saved = await API.adminRevokePlayerBadge(item.awardId);
+        if (!dialog.open || current !== revision) return;
+        season.disabled = false;
+        if (saved?.ok) await load(`${item.name} removed. Points already earned were kept.`);
+        else {
+          status.textContent = saved?.error || "The badge could not be removed. Try again.";
+          for (const button of rows.querySelectorAll("button")) button.disabled = false;
+        }
+      };
+      rows.append(row);
+    }
+    if (rows.childElementCount) list.append(rows);
+  };
+  season.disabled = false;
+  season.onchange = () => load();
+  dialog.showModal();
+  load();
 }
 
 async function renderUsers(root, opts = {}) {
@@ -2449,6 +2562,7 @@ async function renderUsers(root, opts = {}) {
                   <button class="userAction" data-toggle-admin="${encodeURIComponent(u.name)}" ${toggleDisabled ? "disabled" : ""} title="${toggleTitle}">${isAdmin ? "Revoke admin" : "Make admin"}</button>
                   <button class="userAction" data-reset-pass="${encodeURIComponent(u.name)}" title="Change password">Password</button>
                   <button class="userAction" data-award-badge="${encodeURIComponent(u.name)}" aria-label="Award a badge to ${escapeHtml(u.name)}">Award badge</button>
+                  <button class="userAction" data-manage-badges="${encodeURIComponent(u.name)}" aria-label="Manage badges for ${escapeHtml(u.name)}">Manage badges</button>
                   <button class="userAction userAction--danger" data-del-user="${encodeURIComponent(u.name)}" ${isSelf ? "disabled" : ""} title="${isSelf ? "You cannot delete your own admin account" : "Delete user"}">Delete</button>
                 </div>
               </article>`;
@@ -2477,6 +2591,10 @@ async function renderUsers(root, opts = {}) {
 
     if (btn.matches("[data-award-badge]")) {
       openPlayerBadgeDialog(root, decodeURIComponent(btn.dataset.awardBadge));
+      return;
+    }
+    if (btn.matches("[data-manage-badges]")) {
+      openManageBadgesDialog(root, decodeURIComponent(btn.dataset.manageBadges));
       return;
     }
 
