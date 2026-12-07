@@ -74,7 +74,8 @@ function pickSelectedSeason(seasonsRes) {
 
 function sortRows(rows, mode) {
   const r = (rows||[]).slice();
-  if (mode === "goals") r.sort((a,b)=>(b.goals||0)-(a.goals||0));
+  if (mode === "name") r.sort((a,b)=>a.playerName.localeCompare(b.playerName, undefined, { sensitivity: "base" }));
+  else if (mode === "goals") r.sort((a,b)=>(b.goals||0)-(a.goals||0));
   else if (mode === "assists") r.sort((a,b)=>(b.assists||0)-(a.assists||0));
   else if (mode === "potm") r.sort((a,b)=>(b.potmAwards||0)-(a.potmAwards||0) || (b.goals||0)-(a.goals||0));
   else if (mode === "fc") r.sort((a,b)=>(b.fcCard?.overall||0)-(a.fcCard?.overall||0) || (b.avgRating||0)-(a.avgRating||0));
@@ -85,14 +86,15 @@ function sortRows(rows, mode) {
 function renderTable(root, rows, sortMode, minimumMatches, searchQuery = "") {
   const body = root.querySelector("#lbBody");
   const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
-  const visibleRows = (rows || []).filter(row => !normalizedQuery || String(row?.playerName || "").toLocaleLowerCase().includes(normalizedQuery));
+  const visibleRows = rows.filter(row => !normalizedQuery || String(row?.playerName || "").toLocaleLowerCase().includes(normalizedQuery));
+  const hasResults = rows.some(row => playerMatches(row) > 0 || Number(row.potmAwards) > 0);
   // Awards describe the season leaders, so calculate them from the full
   // qualified ladder rather than from the current search results.
-  const awardRows = (rows || []).filter(row => playerMatches(row) >= minimumMatches);
-  const eligibleRows = visibleRows.filter(row => playerMatches(row) >= minimumMatches);
-  const remainingRows = minimumMatches > 0 ? visibleRows.filter(row => playerMatches(row) < minimumMatches) : [];
+  const awardRows = hasResults ? rows.filter(row => playerMatches(row) >= minimumMatches) : [];
+  const eligibleRows = hasResults ? visibleRows.filter(row => playerMatches(row) >= minimumMatches) : [];
+  const remainingRows = hasResults ? visibleRows.filter(row => playerMatches(row) < minimumMatches) : visibleRows;
   const sortedEligible = sortRows(eligibleRows, sortMode);
-  const sortedRemaining = sortRows(remainingRows, sortMode);
+  const sortedRemaining = sortRows(remainingRows, hasResults ? sortMode : "name");
 
   const cols = 6;
   const maxGoals = Math.max(0, ...awardRows.map(x => Number(x.goals || 0)));
@@ -123,16 +125,17 @@ function renderTable(root, rows, sortMode, minimumMatches, searchQuery = "") {
     `;
   };
   const rankedHtml = sortedEligible.map((row, index) => playerRow(row, index + 1, true)).join("");
-  const remainingHtml = sortedRemaining.length ? `<tr class="lb__divider"><td colspan="${cols}"><div><span>Below ${minimumMatches} games</span><b>${sortedRemaining.length} remaining</b></div></td></tr>${sortedRemaining.map(row => playerRow(row, "", false)).join("")}` : "";
+  const divider = hasResults && sortedRemaining.length ? `<tr class="lb__divider"><td colspan="${cols}"><div><span>Below ${minimumMatches} games</span><b>${sortedRemaining.length} remaining</b></div></td></tr>` : "";
+  const remainingHtml = divider + sortedRemaining.map(row => playerRow(row, "", false)).join("");
   body.innerHTML = rankedHtml + remainingHtml || `<tr><td colspan="${cols}" class="lb__empty">${normalizedQuery ? `No players match “${esc(searchQuery.trim())}”.` : "No players have been recorded this season."}</td></tr>`;
 
   const summary = root.querySelector("#eligibilitySummary");
   if (summary) {
     summary.textContent = normalizedQuery
       ? `${visibleRows.length} ${(visibleRows.length === 1 ? "player" : "players")} found`
-      : minimumMatches
-      ? `${eligibleRows.length} ranked · ${(rows || []).length} players total`
-      : `${(rows || []).length} ${(rows || []).length === 1 ? "player" : "players"} · full season roster`;
+      : hasResults && minimumMatches
+      ? `${eligibleRows.length} ranked · ${rows.length} players total`
+      : `${rows.length} ${rows.length === 1 ? "player" : "players"} · full season roster`;
   }
 }
 
