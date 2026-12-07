@@ -1306,6 +1306,7 @@ function renderAdminShell(root, view) {
         <button class="btn primary seasonAwardsButton" id="seasonAwards" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v6a4 4 0 0 1-8 0V3Z"/><path d="M8 5H5v3a4 4 0 0 0 4 4m7-7h3v3a4 4 0 0 1-4 4M12 13v5m-4 3h8m-7-3h6v3"/></svg><span>Awards</span></button>
         <button class="btn whatsappBtn" id="shareSeasonLeaders" type="button">Share top 20 player cards</button>
         <button class="btn whatsappBtn" id="shareRatingGuide" type="button" aria-haspopup="dialog">Share rating guide</button>
+        <a class="btn whatsappBtn" href="${escapeHtml(playerBadgeCatalogueShareUrl())}" target="_blank" rel="noopener noreferrer">Share badge catalogue</a>
       </div>
 
       <div id="seasonForm" hidden>
@@ -1369,7 +1370,6 @@ function renderAdminShell(root, view) {
           <p data-manage-badge-player></p>
           <div class="field"><label class="field__label" for="manageBadgeSeason">Season</label><select class="input" id="manageBadgeSeason"></select></div>
           <p>Removing an award takes one badge off the season card and cancels its unused boost. Points already earned are kept.</p>
-          <a class="btn whatsappBtn" href="${escapeHtml(playerBadgeCatalogueShareUrl())}" target="_blank" rel="noopener noreferrer">Share badge catalogue</a>
           <div data-manage-badges></div>
           <p data-manage-badge-status role="status"></p>
           ${badgeAnnouncementMarkup()}
