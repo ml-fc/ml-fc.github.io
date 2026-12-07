@@ -771,7 +771,6 @@ function whatsappAvailabilityMessage(match, availability) {
 }
 
 async function availabilityImageFile(match, availability) {
-  const boostedPlayers = await loadMatchBadgeBoosts(match);
   const groups = availabilityGroups(availability);
   const maximum = availabilityLimitForMatch(match);
   const homeTeamName = matchTeamLabel(match, "HOME");
@@ -783,10 +782,13 @@ async function availabilityImageFile(match, availability) {
   ];
   const allGroups = [available, ...lowerGroups];
   const photoByName = new Map((availability || []).map(row => [String(row.playerName || "").trim().toLowerCase(), row.photoUrl]));
-  const portraits = new Map(await Promise.all(
-    [...new Set(allGroups.flatMap(group => group.names))].map(async name => [name, await loadCanvasImage(photoByName.get(name.toLowerCase()))])
-  ));
-  const logo = await loadCanvasImage("./assets/icons/icon-192.png");
+  const names = [...new Set(allGroups.flatMap(group => group.names))];
+  const [boostedPlayers, logo, photos] = await Promise.all([
+    loadMatchBadgeBoosts(match),
+    loadCanvasImage("./assets/icons/icon-192.png"),
+    Promise.all(names.map(async name => [name, await loadCanvasImage(photoByName.get(name.toLowerCase()))])),
+  ]);
+  const portraits = new Map(photos);
   // Keep the common 22-player case within WhatsApp's 4:5 message preview.
   // Secondary lists switch to two columns as they grow instead of making the
   // image increasingly tall (and therefore cropped in the chat bubble).
@@ -897,20 +899,75 @@ async function availabilityImageFile(match, availability) {
   return blob ? new File([blob], `mlsc-availability-${match.publicCode}.png`, { type: "image/png" }) : null;
 }
 
-async function shareAvailability(match, availability) {
-  const file = await availabilityImageFile(match, availability);
-  if (!file) throw new Error("Could not create the availability image.");
-  const text = whatsappAvailabilityMessage(match, availability);
-  if (navigator.share && navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ title: `${displayClubName(match.title)} availability`, text, files: [file] });
-    return "image";
-  }
+function downloadAvailability(file, whatsappUrl) {
   const downloadUrl = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = downloadUrl; link.download = file.name; document.body.append(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(downloadUrl), 60000);
-  window.location.assign(`https://wa.me/?text=${encodeURIComponent(text)}`);
-  return "download";
+  toastInfo("Availability image downloaded. Attach it in WhatsApp.");
+  window.location.assign(whatsappUrl);
+}
+
+function bindAvailabilityShare(button, label, loadDetail) {
+  let prepared = null;
+  let revision = 0;
+  const markPreparing = () => {
+    revision++;
+    prepared = null;
+    button.disabled = true;
+    button.textContent = "Preparing image…";
+  };
+  const prepare = async () => {
+    markPreparing();
+    const current = revision;
+    try {
+      const { match, availability } = await loadDetail();
+      if (current !== revision || !button.isConnected) return;
+      const file = await availabilityImageFile(match, availability);
+      if (!file) throw new Error("Availability image could not be created.");
+      if (current !== revision || !button.isConnected) return;
+      const text = whatsappAvailabilityMessage(match, availability);
+      const files = [file];
+      prepared = {
+        file,
+        shareData: { title: `${displayClubName(match.title)} availability`, text, files },
+        whatsappUrl: `https://wa.me/?text=${encodeURIComponent(text)}`,
+        nativeShare: Boolean(navigator.share && navigator.canShare?.({ files })),
+      };
+      button.textContent = label;
+    } catch {
+      if (current === revision) button.textContent = "Retry availability image";
+    } finally {
+      if (current === revision) button.disabled = false;
+    }
+  };
+
+  button.onclick = async () => {
+    if (!prepared) {
+      prepare();
+      return;
+    }
+    const current = revision;
+    button.disabled = true;
+    try {
+      // Share directly in the click handler while the browser still grants user activation.
+      if (prepared.nativeShare) await navigator.share(prepared.shareData);
+      else downloadAvailability(prepared.file, prepared.whatsappUrl);
+    } catch (error) {
+      if (current !== revision || !button.isConnected || error?.name === "AbortError") return;
+      if (error?.name === "NotAllowedError") {
+        prepared.nativeShare = false;
+        button.textContent = "Download availability";
+        toastInfo("Tap Download availability to save the image and open WhatsApp.");
+      } else {
+        toastError(error?.message || "Could not share the availability image.");
+      }
+    } finally {
+      if (current === revision) button.disabled = false;
+    }
+  };
+  prepare();
+  return { markPreparing, prepare };
 }
 
 function fitRecapCanvasText(context, value, maxWidth) {
@@ -1344,7 +1401,7 @@ function lastResultCardHtml(result) {
   </section>`;
 }
 
-function renderNextMatchDashboard(host, data) {
+function renderNextMatchDashboard(host, data, { prepareShare = true } = {}) {
   if (!host) return;
   const match = data?.nextMatch;
   const weeklyTeam = String(document.body.dataset.weeklyTeam || "");
@@ -1438,7 +1495,7 @@ function renderNextMatchDashboard(host, data) {
         ${!statusBlocksAvailability && !hasAvailabilityResponse && !showResponse && (!action || action.type === "RESPOND") ? `<button class="btn gray nextMatch__primary" type="button" data-next-open="${escapeHtml(match.publicCode)}">View match</button>` : ""}
         ${hasAvailabilityResponse && !canRespond ? `<button class="btn gray nextMatch__primary" type="button" data-next-open="${escapeHtml(match.publicCode)}">View match</button>` : ""}
         ${assignment.isCaptain ? `<button class="btn primary nextMatch__primary" type="button" data-next-captain="${escapeHtml(match.publicCode)}">Manage team</button>` : ""}
-        ${hasAvailabilityResponse ? `<button class="btn whatsappBtn" type="button" data-next-share>Share to WhatsApp</button>` : ""}
+        ${hasAvailabilityResponse ? `<button class="btn whatsappBtn" type="button" data-next-share disabled>Preparing image…</button>` : ""}
       </footer>
     </section>
     ${lastResultCardHtml(result)}`;
@@ -1447,23 +1504,13 @@ function renderNextMatchDashboard(host, data) {
   wireNextMatchLinks(host);
 
   const shareButton = host.querySelector("[data-next-share]");
-  if (shareButton) shareButton.onclick = async () => {
-    shareButton.disabled = true;
-    shareButton.textContent = "Preparing share…";
-    try {
-      const detail = await API.getPublicMatch(match.publicCode);
-      if (!detail?.ok || !detail.match || !Array.isArray(detail.availability)) {
-        throw new Error(detail?.error || "Could not load the availability list. Try again.");
-      }
-      const mode = await shareAvailability(detail.match, detail.availability);
-      if (mode === "download") toastInfo("Availability image downloaded. Attach it in WhatsApp.");
-    } catch (error) {
-      if (error?.name !== "AbortError") toastError(error?.message || "Could not prepare the WhatsApp share. Try again.");
-    } finally {
-      shareButton.disabled = false;
-      shareButton.textContent = "Share to WhatsApp";
+  if (shareButton && prepareShare) bindAvailabilityShare(shareButton, "Share to WhatsApp", async () => {
+    const detail = await API.getPublicMatch(match.publicCode);
+    if (!detail?.ok || !detail.match || !Array.isArray(detail.availability)) {
+      throw new Error(detail?.error || "The availability list could not be loaded.");
     }
-  };
+    return detail;
+  });
 
   host.querySelectorAll("[data-next-response]").forEach((button) => {
     button.onclick = async () => {
@@ -1547,7 +1594,7 @@ async function loadNextMatchDashboard(host, { force = false } = {}) {
   const key = nextMatchCacheKey();
   const token = getToken();
   const cached = lsGet(key);
-  if (cached?.data?.ok) renderNextMatchDashboard(host, cached.data);
+  if (cached?.data?.ok) renderNextMatchDashboard(host, cached.data, { prepareShare: false });
 
   const response = await API.myNextMatch();
   if (!document.body.contains(host) || getToken() !== token) return;
@@ -1557,7 +1604,10 @@ async function loadNextMatchDashboard(host, { force = false } = {}) {
     showPositionSetup(response.preferredPositionSetup, token);
     return;
   }
-  if (cached?.data?.ok) return;
+  if (cached?.data?.ok) {
+    renderNextMatchDashboard(host, cached.data);
+    return;
+  }
   host.innerHTML = `
     <section class="nextMatch nextMatch--error" role="status">
       <div><div class="nextMatch__eyebrow">Your matchday</div><h1>Next fixture unavailable</h1></div>
@@ -2127,7 +2177,7 @@ const cap = availabilityLimitForMatch(m);
         <div class="row" style="justify-content:space-between; align-items:center">
           <div class="h1">Availability</div>
           <div class="row" style="gap:10px; align-items:center">
-            <button class="btn primary" id="shareBtn">Share</button>
+            <button class="btn primary" id="shareBtn" type="button" disabled>Preparing image…</button>
           </div>
         </div>
 
@@ -2185,17 +2235,7 @@ const cap = availabilityLimitForMatch(m);
   wireMatchStreamFullscreen(detail);
 
   const shareBtn = detail.querySelector("#shareBtn");
-  if (shareBtn) {
-    shareBtn.onclick = async () => {
-      setDisabled(shareBtn, true, "Preparing…");
-      try {
-        const mode = await shareAvailability(m, availability);
-        if (mode === "download") toastInfo("Availability image downloaded. Attach it in WhatsApp.");
-      } catch (error) {
-        if (error?.name !== "AbortError") toastError(error?.message || "Could not prepare the WhatsApp share.");
-      } finally { setDisabled(shareBtn, false); }
-    };
-  }
+  const availabilityShare = shareBtn ? bindAvailabilityShare(shareBtn, "Share", () => ({ match: m, availability })) : null;
 
   const shareResult = detail.querySelector("#shareResult");
   if (shareResult) shareResult.onclick = async () => {
@@ -2272,6 +2312,7 @@ const cap = availabilityLimitForMatch(m);
       return;
     }
 
+    availabilityShare?.markPreparing();
     // Only update UI lists after backend save succeeds.
 // Reload list from server so we always reflect latest (others may submit at the same time).
 if (Array.isArray(res.availability)) {
@@ -2302,6 +2343,7 @@ renderAvailLists();
     }
     const merged = { ...data, availability };
     lsSet(detailKey(code), { ts: now(), data: merged });
+    availabilityShare?.prepare();
 
     // const msg = whatsappAvailabilityMessage(m, availability);
     // window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
