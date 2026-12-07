@@ -28,18 +28,20 @@ function cardBadgeMarks(badges) {
   const visible = badges.length > 10 ? badges.slice(0, 9) : badges;
   const extra = badges.length - visible.length;
   const slots = visible.length + Number(extra > 0);
-  const xAt = index => 300 + (index - (slots - 1) / 2) * 41;
+  const positionAt = index => `translate(${300 + (index - (slots - 1) / 2) * 52} 568)`;
+  const badgeCircle = '<circle r="22" fill="#173b40" stroke="#e8c870" stroke-width="1.5"/>';
   const marks = visible.map(({ code, name, count, iconKey }, index) => {
     const label = `${name} ×${count}`;
-    return `<g data-player-badge="${escape(code)}" transform="translate(${xAt(index)} 561)" role="img" aria-label="${escape(label)}" color="#fff1bc">
-      <title>${escape(label)}</title><circle r="17" fill="#173b40" stroke="#e8c870" stroke-width="1.5"/>
-      <g transform="translate(-11 -11) scale(.92)">${playerBadgeIcon(iconKey)}</g>
-      ${count > 1 ? `<rect x="2" y="-18" width="21" height="12" rx="6" fill="#173b40"/><text x="12" y="-9" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" font-weight="bold">×${count}</text>` : ''}
+    const counterWidth = 12 + String(count).length * 6;
+    return `<g data-player-badge="${escape(code)}" transform="${positionAt(index)}" role="img" aria-label="${escape(label)}" color="#fff1bc">
+      <title>${escape(label)}</title>${badgeCircle}
+      <g transform="translate(-14 -14) scale(1.17)">${playerBadgeIcon(iconKey)}</g>
+      ${count > 1 ? `<rect x="${26 - counterWidth}" y="-23" width="${counterWidth}" height="14" rx="7" fill="#173b40"/><text x="${26 - counterWidth / 2}" y="-13" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="bold">×${count}</text>` : ''}
     </g>`;
   }).join('');
-  return marks + (extra ? `<g transform="translate(${xAt(visible.length)} 561)" role="img" aria-label="${extra} more badges">
-    <circle r="17" fill="#173b40" stroke="#e8c870" stroke-width="1.5"/>
-    <text y="4" fill="#fff1bc" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="bold">+${extra}</text>
+  return marks + (extra ? `<g transform="${positionAt(visible.length)}" role="img" aria-label="${extra} more badges">
+    ${badgeCircle}
+    <text y="5" fill="#fff1bc" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="bold">+${extra}</text>
   </g>` : '');
 }
 
@@ -51,11 +53,11 @@ export function fcCardSvg(card, name, photo = card.photoUrl, edition = cardEditi
   const nameSize = edition ? fitCardText(nameText, 490, 51) : Math.min(49, 760 / Math.max(14, nameText.length));
   const latestChanges = card.latestChanges || {};
   const badges = cardPlayerBadges(card);
-  const statLabelY = badges.length ? 604 : (edition ? 579 : 583);
-  const statValueY = badges.length ? 642 : (edition ? 620 : 628);
-  const statChangeY = badges.length ? 649 : (edition ? 628 : 637);
-  const footerY = badges.length ? 688 : (edition ? 677 : 672);
-  const footerInset = edition && !badges.length ? 128 : 184;
+  const statLabelY = badges.length ? 619 : (edition ? 579 : 583);
+  const statValueY = badges.length ? 655 : (edition ? 620 : 628);
+  const statChangeY = badges.length ? 658 : (edition ? 628 : 637);
+  const footerY = badges.length ? 696 : (edition ? 677 : 672);
+  const footerInset = badges.length ? 232 : (edition ? 128 : 184);
   const changedRatings = [["OVR",latestChanges.overall],...STATS.map(stat => [stat,latestChanges.attributes?.[stat]])]
     .map(([stat,value]) => [stat,Math.round(Number(value) || 0)]).filter(([,value]) => value);
   const changeLabel = changedRatings.length ? ` · Latest changes ${changedRatings.map(([stat,value]) => `${stat} ${value > 0 ? "plus" : "minus"} ${Math.abs(value)}`).join(", ")}` : "";
