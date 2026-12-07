@@ -1345,7 +1345,14 @@ function renderAdminShell(root, view) {
             <button class="btn primary" type="submit">Award badge</button>
           </form>
           <p data-badge-status role="status"></p>
-          <a class="btn whatsappBtn" data-badge-whatsapp target="_blank" rel="noopener noreferrer" hidden>Share to WhatsApp</a>
+          <img class="badgeAnnouncementImage" data-badge-image width="1080" height="1350" alt="" hidden />
+          <div class="badgeAnnouncementActions">
+            <button class="btn whatsappBtn" data-badge-share type="button" hidden>Share card to WhatsApp</button>
+            <a class="btn gray" data-badge-download hidden>Download card image</a>
+            <a class="btn whatsappBtn" data-badge-whatsapp target="_blank" rel="noopener noreferrer" hidden>Open WhatsApp</a>
+            <button class="btn gray" data-badge-retry type="button" hidden>Retry card preview</button>
+          </div>
+          <p class="small" data-badge-help hidden></p>
         </div>
       </div>
     </dialog>
@@ -2190,6 +2197,65 @@ function bindHeaderButtons(root, routeToken) {
   };
 }
 
+async function badgeAnnouncementFile(card, award) {
+  const { playerName, seasonName, badge } = award;
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  canvas.height = 1350;
+  const context = canvas.getContext("2d");
+  const background = context.createLinearGradient(0, 0, 1080, 1350);
+  background.addColorStop(0, "#16474b");
+  background.addColorStop(1, "#071e2b");
+  context.fillStyle = background;
+  context.fillRect(0, 0, 1080, 1350);
+  context.strokeStyle = "#e0c677";
+  context.lineWidth = 2;
+  context.strokeRect(34, 34, 1012, 1282);
+  context.textAlign = "center";
+  context.fillStyle = "#f3db94";
+  context.font = "700 26px Arial";
+  context.fillText("MANOR LAKES SC  /  PLAYER BADGE", 540, 87);
+  context.fillStyle = "#d1e6e5";
+  context.font = "500 25px Arial";
+  context.fillText(fitCanvasLabel(context, seasonName, 900), 540, 124);
+  await drawFcCard(context, card, playerName, 216, 141, 648, 810);
+
+  context.fillStyle = "#245655";
+  context.fillRect(88, 978, 904, 238);
+  context.textAlign = "left";
+  context.beginPath();
+  context.arc(172, 1097, 53, 0, 2 * Math.PI);
+  context.fillStyle = "#112e35";
+  context.fill();
+  context.strokeStyle = "#f3db94";
+  context.stroke();
+  const iconPath = playerBadgeCatalog[badge.code]?.[2];
+  if (iconPath) {
+    context.save();
+    context.translate(145, 1070);
+    context.scale(2.25, 2.25);
+    context.lineWidth = 1.65;
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    context.stroke(new Path2D(iconPath));
+    context.restore();
+  }
+  const count = card.badges?.find(item => item.code === badge.code)?.count || 1;
+  context.fillStyle = "#f3db94";
+  context.font = "700 30px Arial";
+  context.fillText(`${badge.name}${count > 1 ? ` ×${count}` : ""}`, 251, 1046, 680);
+  context.fillStyle = "#ffffff";
+  context.font = "800 53px Arial";
+  context.fillText(fitCanvasLabel(context, playerName, 680), 251, 1111);
+  context.fillStyle = "#d1e6e5";
+  context.font = "600 27px Arial";
+  context.fillText(`2× positive rating bonuses for ${badge.boostMatches} matches`, 251, 1166, 680);
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error("Could not create the card image.");
+  const slug = value => String(value).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return new File([blob], `mlsc-${slug(playerName) || "player"}-${slug(badge.name) || "badge"}.png`, { type: "image/png" });
+}
+
 function openPlayerBadgeDialog(root, playerName) {
   const dialog = root.querySelector("#playerBadgeDialog");
   const form = dialog.querySelector("form");
@@ -2199,23 +2265,36 @@ function openPlayerBadgeDialog(root, playerName) {
   const preview = form.querySelector(".playerBadgePreview");
   const submit = form.querySelector('button[type="submit"]');
   const status = dialog.querySelector("[data-badge-status]");
-  const share = dialog.querySelector("[data-badge-whatsapp]");
+  const image = dialog.querySelector("[data-badge-image]");
+  const share = dialog.querySelector("[data-badge-share]");
+  const download = dialog.querySelector("[data-badge-download]");
+  const whatsapp = dialog.querySelector("[data-badge-whatsapp]");
+  const retry = dialog.querySelector("[data-badge-retry]");
+  const help = dialog.querySelector("[data-badge-help]");
   const dateParts = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Melbourne", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
   const { year, month, day } = Object.fromEntries(dateParts.map(part => [part.type, part.value]));
   const today = `${year}-${month}-${day}`;
   const seasons = MEM.seasons.filter(item => item.status === "OPEN" && item.positionRatingRules !== 0 && item.startDate <= today && today <= item.endDate);
   let request;
+  let imageUrl;
+  let active = true;
   dialog.querySelector("[data-badge-player]").textContent = playerName;
   season.replaceChildren(...seasons.map(item => new Option(item.name, item.seasonId)));
   if (seasons.some(item => item.seasonId === MEM.selectedSeasonId)) season.value = MEM.selectedSeasonId;
   badge.value = "";
   preview.hidden = true;
   form.hidden = !seasons.length;
-  share.hidden = true;
-  share.removeAttribute("href");
+  for (const item of [image, share, download, whatsapp, retry, help]) item.hidden = true;
+  image.removeAttribute("src");
+  download.removeAttribute("href");
+  whatsapp.removeAttribute("href");
   status.textContent = seasons.length ? "" : "An active season with position ratings is required to award a badge.";
   close.onclick = () => dialog.close();
   dialog.oncancel = event => { if (submit.disabled) event.preventDefault(); };
+  dialog.onclose = () => {
+    active = false;
+    if (imageUrl) URL.revokeObjectURL(imageUrl);
+  };
   badge.onchange = () => {
     const option = playerBadgeCatalog[badge.value];
     preview.hidden = !option;
@@ -2232,17 +2311,55 @@ function openPlayerBadgeDialog(root, playerName) {
     status.textContent = "Awarding badge…";
     const result = await API.adminAwardPlayerBadge(request);
     for (const control of [submit, close, season, badge]) control.disabled = false;
-    if (!dialog.open) return;
+    if (!active || !dialog.open) return;
     if (!result?.ok) {
       status.textContent = result?.error || "Could not award the badge. Try again.";
       return;
     }
-    status.textContent = `${result.playerName} earned ${result.badge.name}.`;
     form.hidden = true;
-    const text = `🏅 *${result.playerName} earned ${result.badge.name}!*\n${result.seasonName} · Manor Lakes SC\n\nThis award adds ${result.badge.boostMatches} matches with 2× positive rating bonuses. See the badge in My Season.`;
-    share.href = `https://wa.me/?text=${encodeURIComponent(text)}`;
-    share.hidden = false;
-    share.focus();
+    const confirmation = `${result.playerName} earned ${result.badge.name}.`;
+    const text = `🏅 *${result.playerName} earned ${result.badge.name}!*\n${result.seasonName} · Manor Lakes SC\n\nThis award adds ${result.badge.boostMatches} matches with 2× positive rating bonuses.`;
+    const showDownload = () => {
+      share.hidden = true;
+      download.hidden = false;
+      whatsapp.hidden = false;
+      help.textContent = "Download the card image, then attach it to the WhatsApp draft.";
+      help.hidden = false;
+      download.focus();
+    };
+    const prepare = async () => {
+      retry.hidden = true;
+      status.textContent = `${confirmation} Preparing the card image…`;
+      try {
+        const cardResult = await API.playerFcCard(result.seasonId, result.playerName);
+        if (!cardResult?.ok || !cardResult.card) throw new Error("Could not load the season card.");
+        const file = await badgeAnnouncementFile(cardResult.card, result);
+        if (!active || !dialog.open) return;
+        status.textContent = confirmation;
+        imageUrl = URL.createObjectURL(file);
+        image.src = imageUrl;
+        image.alt = `${result.playerName}’s season card and ${result.badge.name} badge`;
+        image.hidden = false;
+        download.href = imageUrl;
+        download.download = file.name;
+        whatsapp.href = `https://wa.me/?text=${encodeURIComponent(text)}`;
+        if (navigator.share && navigator.canShare?.({ files: [file] })) {
+          share.hidden = false;
+          share.onclick = async () => {
+            try { await navigator.share({ text, files: [file] }); }
+            catch (error) { if (error?.name !== "AbortError" && active && dialog.open) showDownload(); }
+          };
+          share.focus();
+        } else showDownload();
+      } catch {
+        if (!active || !dialog.open) return;
+        status.textContent = `${confirmation} The card preview could not be prepared.`;
+        retry.hidden = false;
+        retry.focus();
+      }
+    };
+    retry.onclick = prepare;
+    await prepare();
   };
   dialog.showModal();
   (seasons.length ? badge : close).focus();

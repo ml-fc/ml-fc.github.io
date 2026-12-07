@@ -2872,6 +2872,9 @@ body[data-weekly-theme] textarea:focus-visible { outline:none; box-shadow:var(--
 .fcBadgeBoost { margin: 0; padding: 6px 10px; border-radius: 6px; color: #edffef; background: #165942; font-size: 13px; }
 .playerBadgePreview { display: flex; align-items: center; gap: 8px; }
 #playerBadgeDialog [hidden] { display: none; }
+.badgeAnnouncementImage { display: block; width: min(100%, 270px); height: auto; margin: 0 auto 14px; border-radius: 8px; }
+.badgeAnnouncementActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.badgeAnnouncementActions .btn { min-height: 44px; }
 .usersActions { flex-wrap: wrap; }
 .seasonMatchRow__adjustment, .seasonMatchRow__ratingNote {
   grid-column: 2 / -1;
