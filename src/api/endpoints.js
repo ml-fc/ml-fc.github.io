@@ -76,6 +76,7 @@ export const API = {
   adminUpdateCaptains: (payload) => apiPost({ action: "admin_update_captains", ...payload }),
   adminShareTeams: (matchId) => apiPost({ action: "admin_share_teams", matchId }),
   adminUsers: () => apiGet({ action: "admin_users" }),
+  adminAwardPlayerBadge: (payload) => apiPost({ action: "admin_award_player_badge", ...payload }),
   adminSetAdmin: (name, isAdmin) => apiPost({ action: "admin_set_admin", name, isAdmin: isAdmin ? 1 : 0 }),
   adminSetStatus: (name, playerStatus) => apiPost({ action: "admin_set_status", name, playerStatus }),
   adminSetPassword: (name, password) => apiPost({ action: "admin_set_password", name, password }),

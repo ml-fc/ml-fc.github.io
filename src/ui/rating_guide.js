@@ -18,6 +18,7 @@ const bonusLabels = {
   WIN_UNDER_TWO_CONCEDED: "Win with fewer than two goals conceded",
   POSITION_CLEAN_SHEET: "Position bonus · Clean sheet",
   POSITION_ONE_CONCEDED: "Position bonus · One goal conceded",
+  BADGE_BOOST: "Badge boost (2×)",
 };
 
 export function ratingBonusFactorLabels(factors) {
@@ -102,6 +103,7 @@ export function ratingGuideHtml(data, { position = "", selected = false } = {}) 
     ${roleBonuses.length ? `<h3>Extra bonuses by position</h3>
       <ul>${roleBonuses.map(line => `<li>${esc(line)}</li>`).join("")}</ul>
       <p>These bonuses stack with the team bonuses and depend on how many goals your team concedes.</p>` : ""}
+    ${data.badgeBoostMatchesPerAward ? `<h3>Badge boost</h3><p>Each badge doubles positive rating bonuses for your next ${Number(data.badgeBoostMatchesPerAward)} matches played after the award. Repeat awards add more matches at 2×. The usual deductions and rating limits still apply.</p>` : ""}
     ${examples.length ? `<h3>Worked examples</h3>
       <p>Every example starts from an 8.50 submitted average. Goals and assists are zero unless listed.</p>
       <ul class="ratingGuide__examples">${examples.map(example => `<li>

@@ -2865,6 +2865,14 @@ body[data-weekly-theme] textarea:focus-visible { outline:none; box-shadow:var(--
 .ratingGuide__examples span { display: block; font-variant-numeric: tabular-nums; }
 .ratingGuide__examples summary { cursor: pointer; }
 #adminRatingGuide [data-guide-share][hidden] { display: none; }
+.fcPlayerBadges { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin: 6px 0; padding: 0; list-style: none; }
+.fcPlayerBadges li { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border: 1px solid #6d8e98; border-radius: 6px; color: #f8f4df; background: #173b40; font-size: 11px; }
+.fcPlayerBadges svg, .playerBadgePreview svg { width: 18px; height: 18px; flex: 0 0 18px; }
+.fcPlayerBadges b { color: #f1d787; }
+.fcBadgeBoost { margin: 0; padding: 6px 10px; border-radius: 6px; color: #edffef; background: #165942; font-size: 13px; }
+.playerBadgePreview { display: flex; align-items: center; gap: 8px; }
+#playerBadgeDialog [hidden] { display: none; }
+.usersActions { flex-wrap: wrap; }
 .seasonMatchRow__adjustment, .seasonMatchRow__ratingNote {
   grid-column: 2 / -1;
   margin: 0;

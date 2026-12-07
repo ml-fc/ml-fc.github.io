@@ -30,7 +30,8 @@ function positionRatingHtml(match) {
   if (match.ratingProvisional) return '<p class="seasonMatchRow__ratingNote">Provisional rating · awaiting a locked result</p>';
   const change = match.positionRating;
   if (!change) return "";
-  if (change.reason === "NO_POSITION") return '<p class="seasonMatchRow__ratingNote">No preferred position saved at kick-off.</p>';
+  const badgeWithoutBonus = change.badgeBoostActive && !change.bonus ? " · Badge boost used without bonus points" : "";
+  if (change.reason === "NO_POSITION") return `<p class="seasonMatchRow__ratingNote">No preferred position saved at kick-off${badgeWithoutBonus}.</p>`;
   const reasons = {
     HIGH_RATING: "9.00 or higher waives the deduction.",
     MISSING_STATS: "Goal or assist data was missing.",
@@ -40,7 +41,7 @@ function positionRatingHtml(match) {
   const position = fieldPositionLabel(change.position);
   if (change.reason !== "APPLIED") {
     const reason = Object.hasOwn(reasons, change.reason) ? reasons[change.reason] : "";
-    return reason ? `<p class="seasonMatchRow__ratingNote">${esc(position)} · ${esc(reason)}</p>` : "";
+    return reason || badgeWithoutBonus ? `<p class="seasonMatchRow__ratingNote">${esc([position, reason].filter(Boolean).join(" · "))}${badgeWithoutBonus}</p>` : "";
   }
   const labels = {
     NO_GOAL: "Attack · No goal recorded",
@@ -60,7 +61,7 @@ function positionRatingHtml(match) {
       ${change.bonus > 0 ? `<span class="seasonMatchRow__bonus">+${ratingNumber(change.bonus)}</span>` : ""}
       ${change.deduction > 0 ? `<span class="seasonMatchRow__deduction">−${ratingNumber(change.deduction)}</span>` : ""}
       <span>${esc(position)}</span></summary>
-    <p>${result}${change.result === "DRAW" && change.deduction > 0 ? " · half deduction" : ""}${change.missingStats ? " · Goal or assist data was missing" : ""}${change.ratingCapped ? " · Rating capped at 10.00" : ""}</p>
+    <p>${result}${change.result === "DRAW" && change.deduction > 0 ? " · half deduction" : ""}${change.missingStats ? " · Goal or assist data was missing" : ""}${change.ratingCapped ? " · Rating capped at 10.00" : ""}${badgeWithoutBonus}</p>
     <ul>${factors.map(label => `<li>${esc(label)}</li>`).join("")}</ul>
   </details>`;
 }
@@ -150,7 +151,7 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
       <div class="seasonHistory__head"><div><div class="stepEyebrow">Every appearance</div><div class="h1" id="historyTitle">Match history</div></div><span class="badge">PRIVATE</span></div>
       <div id="seasonMatches" class="seasonHistory__loading" aria-live="polite">Loading match history…</div>
     </section>
-    <dialog class="fcLogicDialog" id="fcLogicDialog" aria-labelledby="fcLogicTitle"><div class="fcLogicDialog__sheet"><header><div><div class="stepEyebrow">Player card guide</div><div class="h1" id="fcLogicTitle">How your card grows</div></div><button type="button" class="fcLogicDialog__close" aria-label="Close">×</button></header><div class="fcLogicDialog__scroll"><p><b>Every card starts at 50</b> and can reach 99. The season length decides the weekly step, so a consistently excellent player can reach 99 by the final week.</p><h3>Match rating</h3><ul><li><b>9.0+:</b> 100% of the weekly step</li><li><b>8.0–8.9:</b> 80%</li><li><b>7.0–7.9:</b> 55%</li><li><b>6.0–6.9:</b> 25%</li><li><b>5.0–5.9:</b> small decrease</li><li><b>Below 5:</b> larger decrease</li></ul><p>Two matches in one week are averaged, so playing twice cannot double the weekly growth.</p><h3>Stats and Boosts</h3><p>Goals add a little to <b>SHO</b>, assists add a little to <b>PAS</b>, and a hat-trick adds an extra SHO point.</p><p>Captain and admin <b>Boosts</b> have equal strength, from −3× to +3×. Every appearance adds +0.05 to each attribute, and being assigned captain adds another +0.25 for that match. Existing appearances are included automatically. Attributes never rise above 99.</p><h3>Position and OVR</h3><p>You can set a preferred position for your card. Automatic uses a published award from last season, your most-played position this season, or recent stats. OVR gives extra weight to skills for your card position. For example, SHO matters more for ST and DEF matters more for CB. Card development uses the submitted match ratings.</p><h3>Card honours</h3><p>Each published title you won last season unlocks a card edition for this season. If you earned several, choose the edition to display or share. The match badge counts your Player of the Match wins this season. Award finishes and badges are cosmetic.</p><h3>Missing matches</h3><p>After 10 appearances, an Injured player receives reduced protected growth based on their own season average. Unavailable and Inactive players receive no protected growth. An Active player who misses 10 consecutive club matches is marked Inactive automatically.</p><h3>Example</h3><p>In a 16-week season, a 9.0 week gives about +3.1 development. If you play twice and receive 8.0 and 9.0, the week uses the 8.5 average. Your card becomes Final when the season closes.</p></div></div></dialog>
+    <dialog class="fcLogicDialog" id="fcLogicDialog" aria-labelledby="fcLogicTitle"><div class="fcLogicDialog__sheet"><header><div><div class="stepEyebrow">Player card guide</div><div class="h1" id="fcLogicTitle">How your card grows</div></div><button type="button" class="fcLogicDialog__close" aria-label="Close">×</button></header><div class="fcLogicDialog__scroll"><p><b>Every card starts at 50</b> and can reach 99. The season length decides the weekly step, so a consistently excellent player can reach 99 by the final week.</p><h3>Match rating</h3><ul><li><b>9.0+:</b> 100% of the weekly step</li><li><b>8.0–8.9:</b> 80%</li><li><b>7.0–7.9:</b> 55%</li><li><b>6.0–6.9:</b> 25%</li><li><b>5.0–5.9:</b> small decrease</li><li><b>Below 5:</b> larger decrease</li></ul><p>Two matches in one week are averaged, so playing twice cannot double the weekly growth.</p><h3>Stats and Boosts</h3><p>Goals add a little to <b>SHO</b>, assists add a little to <b>PAS</b>, and a hat-trick adds an extra SHO point.</p><p>Captain and admin <b>Boosts</b> have equal strength, from −3× to +3×. Every appearance adds +0.05 to each attribute, and being assigned captain adds another +0.25 for that match. Existing appearances are included automatically. Attributes never rise above 99.</p><h3>Position and OVR</h3><p>You can set a preferred position for your card. Automatic uses a published award from last season, your most-played position this season, or recent stats. OVR gives extra weight to skills for your card position. For example, SHO matters more for ST and DEF matters more for CB. Card development uses the submitted match ratings.</p><h3>Card honours</h3><p>Each published title you won last season unlocks a card edition for this season. If you earned several, choose the edition to display or share. The match badge counts your Player of the Match wins this season. Award finishes and Player of the Match badges are cosmetic.</p><h3>Missing matches</h3><p>After 10 appearances, an Injured player receives reduced protected growth based on their own season average. Unavailable and Inactive players receive no protected growth. An Active player who misses 10 consecutive club matches is marked Inactive automatically.</p><h3>Example</h3><p>In a 16-week season, a 9.0 week gives about +3.1 development. If you play twice and receive 8.0 and 9.0, the week uses the 8.5 average. Your card becomes Final when the season closes.</p></div></div></dialog>
     <dialog class="fcLogicDialog" id="positionRatingDialog" aria-labelledby="positionRatingTitle">
       <div class="fcLogicDialog__sheet"><header><h2 class="h1" id="positionRatingTitle">Match rating guide</h2>
         <button type="button" class="fcLogicDialog__close" aria-label="Close">×</button></header>
@@ -290,7 +291,8 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
     const best = finalMatches.reduce((top, match) => Number(match.rating) > Number(top?.rating || 0) ? match : top, null);
     const card=out.fcCard||{overall:50,position:"CM",attributes:Object.fromEntries(CARD_STATS.map(key=>[key,50])),status:"LIVE",appearances:0};
     const hasCardChanges=[card.latestChanges?.overall,...CARD_STATS.map(stat=>card.latestChanges?.attributes?.[stat])].some(value => Boolean(Number(value)));
-    cardStage.innerHTML = `${fcCardHtml(card, userName)}<div class="fcCardStage__note">${card.status === "FINAL" ? "Season card locked" : hasCardChanges ? "Green/red badges show your latest match-week changes" : "Updates after completed match weeks"}</div>${fcCardUpdateHtml(card)}`;
+    const boostLeft = Number(out.badgeBoostMatchesRemaining) || 0;
+    cardStage.innerHTML = `${fcCardHtml(card, userName)}<div class="fcCardStage__note">${card.status === "FINAL" ? "Season card locked" : hasCardChanges ? "Green/red badges show your latest match-week changes" : "Updates after completed match weeks"}</div>${boostLeft > 0 ? `<p class="fcBadgeBoost"><b>2× rating bonuses</b> · ${boostLeft} ${boostLeft === 1 ? "match" : "matches"} remaining</p>` : ""}${fcCardUpdateHtml(card)}`;
     const selectedCard = bindFcCardEditions(cardStage, card, userName);
 
     summaryHost.className = "seasonDashboard";

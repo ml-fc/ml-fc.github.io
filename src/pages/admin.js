@@ -3,6 +3,7 @@ import { matchGroundHtml, matchGroundText, groundValidation } from "../ui/match_
 import { returnTo, backIcon } from '../ui/navigation.js';
 import { openSeasonAwards } from '../ui/awards.js';
 import { ratingGuideHtml, ratingGuideWhatsAppUrl } from "../ui/rating_guide.js";
+import { playerBadgeCatalog, playerBadgeIcon } from "../ui/player_badges.js";
 import { drawFcCard } from "../ui/fc_card.js";
 import { mountTeamField, positionMap, positionRows, defaultPositions, fieldPositionCode } from "../ui/team_field.js";
 // src/pages/admin.js
@@ -1329,6 +1330,26 @@ function renderAdminShell(root, view) {
       </div>
     </dialog>
 
+    <dialog class="fcLogicDialog" id="playerBadgeDialog" aria-labelledby="playerBadgeTitle">
+      <div class="fcLogicDialog__sheet">
+        <header><h2 class="h1" id="playerBadgeTitle">Award a badge</h2><button type="button" class="fcLogicDialog__close" aria-label="Close">×</button></header>
+        <div class="fcLogicDialog__scroll">
+          <p data-badge-player></p>
+          <form>
+            <div class="field"><label class="field__label" for="badgeSeason">Season</label><select class="input" id="badgeSeason" required></select></div>
+            <div class="field"><label class="field__label" for="badgeType">Badge</label><select class="input" id="badgeType" required>
+              <option value="">Choose a badge</option>${Object.entries(playerBadgeCatalog).map(([code, [name]]) => `<option value="${code}">${escapeHtml(name)}</option>`).join("")}
+            </select></div>
+            <p class="playerBadgePreview" hidden><svg viewBox="0 0 24 24" aria-hidden="true"></svg><span></span></p>
+            <p>Each award doubles positive rating bonuses for three matches the player plays. Repeat awards add three more matches at 2×.</p>
+            <button class="btn primary" type="submit">Award badge</button>
+          </form>
+          <p data-badge-status role="status"></p>
+          <a class="btn whatsappBtn" data-badge-whatsapp target="_blank" rel="noopener noreferrer" hidden>Share to WhatsApp</a>
+        </div>
+      </div>
+    </dialog>
+
     <section class="card themeSettings" id="themeSettingsCard">
       <h2 class="h1">Appearance</h2>
       <p class="small">These settings affect everyone in the club.</p>
@@ -2169,6 +2190,64 @@ function bindHeaderButtons(root, routeToken) {
   };
 }
 
+function openPlayerBadgeDialog(root, playerName) {
+  const dialog = root.querySelector("#playerBadgeDialog");
+  const form = dialog.querySelector("form");
+  const close = dialog.querySelector(".fcLogicDialog__close");
+  const season = form.querySelector("#badgeSeason");
+  const badge = form.querySelector("#badgeType");
+  const preview = form.querySelector(".playerBadgePreview");
+  const submit = form.querySelector('button[type="submit"]');
+  const status = dialog.querySelector("[data-badge-status]");
+  const share = dialog.querySelector("[data-badge-whatsapp]");
+  const dateParts = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Melbourne", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const { year, month, day } = Object.fromEntries(dateParts.map(part => [part.type, part.value]));
+  const today = `${year}-${month}-${day}`;
+  const seasons = MEM.seasons.filter(item => item.status === "OPEN" && item.positionRatingRules !== 0 && item.startDate <= today && today <= item.endDate);
+  let request;
+  dialog.querySelector("[data-badge-player]").textContent = playerName;
+  season.replaceChildren(...seasons.map(item => new Option(item.name, item.seasonId)));
+  if (seasons.some(item => item.seasonId === MEM.selectedSeasonId)) season.value = MEM.selectedSeasonId;
+  badge.value = "";
+  preview.hidden = true;
+  form.hidden = !seasons.length;
+  share.hidden = true;
+  share.removeAttribute("href");
+  status.textContent = seasons.length ? "" : "An active season with position ratings is required to award a badge.";
+  close.onclick = () => dialog.close();
+  dialog.oncancel = event => { if (submit.disabled) event.preventDefault(); };
+  badge.onchange = () => {
+    const option = playerBadgeCatalog[badge.value];
+    preview.hidden = !option;
+    preview.querySelector("svg").innerHTML = playerBadgeIcon(badge.value);
+    preview.querySelector("span").textContent = option?.[1] || "";
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (submit.disabled || !form.reportValidity()) return;
+    if (!request || request.seasonId !== season.value || request.badgeCode !== badge.value) {
+      request = { playerName, seasonId: season.value, badgeCode: badge.value, awardId: crypto.randomUUID() };
+    }
+    for (const control of [submit, close, season, badge]) control.disabled = true;
+    status.textContent = "Awarding badge…";
+    const result = await API.adminAwardPlayerBadge(request);
+    for (const control of [submit, close, season, badge]) control.disabled = false;
+    if (!dialog.open) return;
+    if (!result?.ok) {
+      status.textContent = result?.error || "Could not award the badge. Try again.";
+      return;
+    }
+    status.textContent = `${result.playerName} earned ${result.badge.name}.`;
+    form.hidden = true;
+    const text = `🏅 *${result.playerName} earned ${result.badge.name}!*\n${result.seasonName} · Manor Lakes SC\n\nThis award adds ${result.badge.boostMatches} matches with 2× positive rating bonuses. See the badge in My Season.`;
+    share.href = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    share.hidden = false;
+    share.focus();
+  };
+  dialog.showModal();
+  (seasons.length ? badge : close).focus();
+}
+
 async function renderUsers(root, opts = {}) {
   const area = root.querySelector("#usersArea");
   if (!area) return;
@@ -2252,6 +2331,7 @@ async function renderUsers(root, opts = {}) {
                   <label class="userStatus"><span class="visuallyHidden">Status for ${escapeHtml(u.name)}</span><select class="userStatus__select" data-user-status="${encodeURIComponent(u.name)}" aria-label="Status for ${escapeHtml(u.name)}">${["ACTIVE","INJURED","UNAVAILABLE","INACTIVE"].map(status => `<option value="${status}" ${status === playerStatus ? "selected" : ""}>${status[0] + status.slice(1).toLowerCase()}</option>`).join("")}</select></label>
                   <button class="userAction" data-toggle-admin="${encodeURIComponent(u.name)}" ${toggleDisabled ? "disabled" : ""} title="${toggleTitle}">${isAdmin ? "Revoke admin" : "Make admin"}</button>
                   <button class="userAction" data-reset-pass="${encodeURIComponent(u.name)}" title="Change password">Password</button>
+                  <button class="userAction" data-award-badge="${encodeURIComponent(u.name)}" aria-label="Award a badge to ${escapeHtml(u.name)}">Award badge</button>
                   <button class="userAction userAction--danger" data-del-user="${encodeURIComponent(u.name)}" ${isSelf ? "disabled" : ""} title="${isSelf ? "You cannot delete your own admin account" : "Delete user"}">Delete</button>
                 </div>
               </article>`;
@@ -2277,6 +2357,11 @@ async function renderUsers(root, opts = {}) {
   results.onclick = async (event) => {
     const btn = event.target.closest("button");
     if (!btn) return;
+
+    if (btn.matches("[data-award-badge]")) {
+      openPlayerBadgeDialog(root, decodeURIComponent(btn.dataset.awardBadge));
+      return;
+    }
 
     if (btn.matches("[data-toggle-admin]")) {
       if (!canToggleAdmin) return toastError("Only admins can change admin rights");

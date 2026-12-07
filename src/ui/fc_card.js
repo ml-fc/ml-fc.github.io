@@ -1,4 +1,5 @@
 import { displayClubName } from "../club.js";
+import { cardPlayerBadges, playerBadgeIcon } from './player_badges.js';
 import { cardEdition, editionArt, editionDefs, foilLayer, fitCardText, escapeCardText as escape } from './fc_card_editions.js';
 
 // One scalable design for the season, leaderboard, and high-resolution exports.
@@ -23,6 +24,18 @@ function playerStatusBadge(status) {
   return "";
 }
 
+function cardBadgeMarks(badges) {
+  return badges.map(({ code, name, count }, index) => {
+    const label = `${name} ×${count}`;
+    const x = 300 + (index - (badges.length - 1) / 2) * 41;
+    return `<g data-player-badge="${code}" transform="translate(${x} 553)" role="img" aria-label="${escape(label)}" color="#fff1bc">
+      <title>${escape(label)}</title><circle r="14" fill="#173b40" stroke="#e8c870" stroke-width="1.5"/>
+      <g transform="translate(-9 -9) scale(.75)">${playerBadgeIcon(code)}</g>
+      ${count > 1 ? `<rect x="5" y="-16" width="21" height="12" rx="6" fill="#173b40"/><text x="15" y="-7" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" font-weight="bold">×${count}</text>` : ''}
+    </g>`;
+  }).join('');
+}
+
 export function fcCardSvg(card, name, photo = card.photoUrl, edition = cardEdition(card), material, pixelWidth = 600) {
   const id = `fc-${++sequence}`;
   const playerStatus = String(card.playerStatus || "ACTIVE").toUpperCase();
@@ -30,6 +43,7 @@ export function fcCardSvg(card, name, photo = card.photoUrl, edition = cardEditi
   const nameText = String(name ?? "");
   const nameSize = edition ? fitCardText(nameText, 490, 51) : Math.min(49, 760 / Math.max(14, nameText.length));
   const latestChanges = card.latestChanges || {};
+  const badges = cardPlayerBadges(card);
   const changedRatings = [["OVR",latestChanges.overall],...STATS.map(stat => [stat,latestChanges.attributes?.[stat]])]
     .map(([stat,value]) => [stat,Math.round(Number(value) || 0)]).filter(([,value]) => value);
   const changeLabel = changedRatings.length ? ` · Latest changes ${changedRatings.map(([stat,value]) => `${stat} ${value > 0 ? "plus" : "minus"} ${Math.abs(value)}`).join(", ")}` : "";
@@ -53,13 +67,14 @@ export function fcCardSvg(card, name, photo = card.photoUrl, edition = cardEditi
         <text x="${edition ? 95 : 82}" y="${edition ? 180 : 169}" font-size="${edition ? 76 : 83}" font-weight="900" letter-spacing="-4">${score(card.overall)}</text>
         ${ratingChange(latestChanges.overall, edition ? 72 : 116, edition ? 250 : 116, "overall")}
         <text x="${edition ? 95 : 82}" y="${edition ? 225 : 208}" font-size="${edition ? 29 : 34}" font-weight="800">${escape(card.position || "CM")}</text>
-        <text x="300" y="${edition ? 430 : 537}" font-size="${nameSize}" font-weight="800">${escape(name)}</text>
-        ${STATS.map((stat,i) => `<text x="${76+i*90}" y="${edition ? 579 : 583}" font-size="${edition ? 23 : 26}" font-weight="700"${edition ? ' opacity=".83" letter-spacing="1"' : ""}>${stat}</text><text x="${76+i*90}" y="${edition ? 620 : 628}" font-size="${edition ? 42 : 43}" font-weight="800" letter-spacing="-1">${score(card.attributes?.[stat])}</text>${ratingChange(latestChanges.attributes?.[stat],58+i*90,edition ? 628 : 637)}`).join("")}
+        <text x="300" y="${edition ? 430 : badges.length ? 530 : 537}" font-size="${nameSize}" font-weight="800">${escape(name)}</text>
+        ${STATS.map((stat,i) => `<text x="${76+i*90}" y="${(edition ? 579 : 583) + (badges.length ? 6 : 0)}" font-size="${edition ? 23 : 26}" font-weight="700"${edition ? ' opacity=".83" letter-spacing="1"' : ""}>${stat}</text><text x="${76+i*90}" y="${edition ? 620 : 628}" font-size="${edition ? 42 : 43}" font-weight="800" letter-spacing="-1">${score(card.attributes?.[stat])}</text>${ratingChange(latestChanges.attributes?.[stat],58+i*90,edition ? 628 : 637)}`).join("")}
         <text x="${edition ? 128 : 184}" y="${edition ? 677 : 672}" font-size="${edition ? 16 : 13}" font-weight="700" letter-spacing="1.1">${escape(card.status || "LIVE")}</text>
         <text x="${edition ? 472 : 416}" y="${edition ? 677 : 672}" font-size="${edition ? 16 : 13}" font-weight="700" letter-spacing="1.1">${Number(card.appearances) || 0} APPS</text>
         ${edition ? "" : `<path d="M277 648 H323 V674 L300 688 L277 674Z" fill="#302609"/>
           <text x="300" y="669" fill="#f8db7c" font-size="12" font-weight="900">MLSC</text>`}
       </g>
+      ${cardBadgeMarks(badges)}
     </g>
     <path d="${SHAPE}" fill="none" stroke="url(#${id}-${edition ? "foil" : "edge"})" stroke-width="${edition ? 3.5 : 5}"/>
     <g transform="${edition ? "translate(505 140) scale(.94)" : "translate(530 95) scale(1.8)"}" style="filter:drop-shadow(0 4px 4px rgba(0,0,0,.48))">${playerStatusBadge(playerStatus)}</g>
@@ -86,7 +101,10 @@ export function fcCardHtml(card, name) {
   const edition = preferredEdition(card, name);
   const picker = edition?.awards.length > 1 ? `<label class="fcEditionPicker"><span>Card edition · ${edition.awards.length} honours</span>
     <select data-fc-edition>${edition.awards.map((award, i) => `<option value="${i}"${award === edition.award ? " selected" : ""}>${escape(award.name)}</option>`).join("")}</select></label>` : "";
-  return `<article class="fcPlayerCard${edition ? " fcPlayerCard--honours" : ""}">${fcCardSvg(card, name, card.photoUrl, edition)}${picker}</article>`;
+  const badges = cardPlayerBadges(card);
+  const badgeList = badges.length ? `<ul class="fcPlayerBadges" aria-label="Season badges">${badges.map(({ code, name, count }) =>
+    `<li><svg viewBox="0 0 24 24" aria-hidden="true">${playerBadgeIcon(code)}</svg><span>${escape(name)}</span>${count > 1 ? `<b>×${count}</b>` : ''}</li>`).join('')}</ul>` : '';
+  return `<article class="fcPlayerCard${edition ? " fcPlayerCard--honours" : ""}">${fcCardSvg(card, name, card.photoUrl, edition)}${badgeList}${picker}</article>`;
 }
 
 // Each view owns its selection. The export action reads it at click time.
