@@ -8,6 +8,7 @@ import { lsGet, lsSet } from "../storage.js";
 import { getCachedUser, refreshMe } from "../auth.js";
 import { getActiveWeeklyTheme } from "../themes.js";
 import { loadCanvasImage } from "../ui/player_photo.js";
+import { badgeBoostLegend, badgeBoostNameLabel, hasMatchBadgeBoost, loadMatchBadgeBoosts } from "../ui/player_badges.js";
 
 const LS_CAPTAIN_ROSTER_PREFIX = "mlfc_captain_roster_v1:"; // + code + captain
 const LS_CAPTAIN_TEAMS_PREFIX = "mlfc_captain_teams_v1:";   // + code
@@ -161,6 +162,7 @@ function downloadFile(file) {
 }
 
 async function captainTeamImageFile(match, when, team, positions) {
+  const boostedPlayers = await loadMatchBadgeBoosts(match);
   const canvas = document.createElement("canvas");
   canvas.width = 1080;
   canvas.height = 1350;
@@ -273,16 +275,21 @@ async function captainTeamImageFile(match, when, team, positions) {
     context.textAlign = "center";
     context.fillText(player === team.captain ? "C" : "•", x, y + 8);
     context.font = "900 22px Arial";
-    const labelWidth = Math.min(230, Math.max(110, context.measureText(player).width + 28));
+    const label = badgeBoostNameLabel(context, player, 202, boostedPlayers);
+    const labelWidth = Math.min(230, Math.max(110, context.measureText(label).width + 28));
     context.fillStyle = "rgba(2,14,22,.88)";
     context.fillRect(x - labelWidth / 2, y + 43, labelWidth, 38);
     context.fillStyle = "#fff";
-    context.fillText(player, x, y + 70, labelWidth - 16);
+    context.fillText(label, x, y + 70);
   }
   context.textAlign = "left";
   context.fillStyle = "#b8ced9";
   context.font = "700 20px Arial";
   context.fillText(`${team.players.length} players · Generated from MLSC`, 60, 1320);
+  if (team.players.some(name => hasMatchBadgeBoost(boostedPlayers, name))) {
+    context.fillStyle = "#ffe16a"; context.textAlign = "right";
+    context.fillText(badgeBoostLegend, 1020, 1320);
+  }
   const blob = await canvasBlob(canvas);
   return blob ? new File([blob], `mlsc-${team.team === "MLFC" ? "mlsc" : team.team.toLowerCase()}-team-${match.publicCode}.png`, { type: "image/png" }) : null;
 }
@@ -775,7 +782,7 @@ export async function renderCaptainPage(root, query, token, navigation = {}) {
   if (!adminMode) {
     captainGuideDialog = root.querySelector("#captainGuide");
     openCaptainGuide = () => {
-      if (captainGuideDialog && !captainGuideDialog.open) captainGuideDialog.showModal();
+      if (captainGuideDialog?.isConnected && !captainGuideDialog.open) captainGuideDialog.showModal();
     };
     root.querySelector("#openCaptainGuide")?.addEventListener("click", openCaptainGuide);
     root.querySelector("#closeCaptainGuide")?.addEventListener("click", () => captainGuideDialog?.close());

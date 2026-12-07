@@ -10,6 +10,7 @@ import { defaultPositions, fieldPositionCode, fieldPositionLabel, positionSugges
 import { initials, loadCanvasImage, playerPhotoHtml } from "../ui/player_photo.js";
 import { getActiveWeeklyTheme } from "../themes.js";
 import { openIconCelebration } from "../ui/icon_celebration.js";
+import { badgeBoostLegend, badgeBoostNameLabel, hasMatchBadgeBoost, loadMatchBadgeBoosts } from "../ui/player_badges.js";
 
 const LS_SEASONS_CACHE = "mlfc_seasons_cache_v1";
 const LS_SELECTED_SEASON = "mlfc_selected_season_v1";
@@ -443,6 +444,7 @@ function publicTeamBalance(balance, homeName, awayName) {
 }
 
 async function publicTeamSheetImageFile(match, when, homeName, homeRows, awayName, awayRows, captains = []) {
+  const boostedPlayers = await loadMatchBadgeBoosts(match);
   const canvas = document.createElement("canvas");
   canvas.width = 1080;
   canvas.height = 1350;
@@ -538,7 +540,7 @@ async function publicTeamSheetImageFile(match, when, homeName, homeRows, awayNam
       if (role) { context.fillStyle = "#fff"; context.beginPath(); context.arc(x - 22, y - 21, 13, 0, Math.PI * 2); context.fill(); context.fillStyle = "#132c3b"; context.font = "900 10px Arial"; context.fillText(role, x - 22, y - 17); }
       if (name === team.captain) { context.fillStyle = "#ffe16a"; context.beginPath(); context.arc(x + 22, y - 21, 12, 0, Math.PI * 2); context.fill(); context.fillStyle = "#132c3b"; context.font = "900 14px Arial"; context.fillText("C", x + 22, y - 16); }
       context.font = "900 19px Arial";
-      const label = fitRecapCanvasText(context, name, 166);
+      const label = badgeBoostNameLabel(context, name, 166, boostedPlayers);
       const labelWidth = Math.min(184, Math.max(90, context.measureText(label).width + 18));
       const sideLabel = role === "GK" || role === "ST";
       const sideDirection = team.upper ? -1 : 1;
@@ -554,6 +556,10 @@ async function publicTeamSheetImageFile(match, when, homeName, homeRows, awayNam
   context.textAlign = "left";
   context.fillStyle = "#bed2dc"; context.font = "700 18px Arial";
   context.fillText("Shared from the public MLSC match page", 55, 1325);
+  if ([...homeRows, ...awayRows].some(row => hasMatchBadgeBoost(boostedPlayers, row.playerName))) {
+    context.fillStyle = "#ffe16a"; context.textAlign = "right";
+    context.fillText(badgeBoostLegend, 1025, 1325);
+  }
   const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
   return blob ? new File([blob], `mlsc-team-sheet-${match.publicCode}.png`, { type: "image/png" }) : null;
 }
@@ -765,6 +771,7 @@ function whatsappAvailabilityMessage(match, availability) {
 }
 
 async function availabilityImageFile(match, availability) {
+  const boostedPlayers = await loadMatchBadgeBoosts(match);
   const groups = availabilityGroups(availability);
   const maximum = availabilityLimitForMatch(match);
   const homeTeamName = matchTeamLabel(match, "HOME");
@@ -871,9 +878,7 @@ async function availabilityImageFile(match, availability) {
       context.font = `800 ${columns > 1 && width < 600 ? 26 : 30}px Arial`;
       const labelX = portraitX + portraitRadius + 12;
       const maxWidth = itemX + itemWidth - 14 - labelX;
-      let label = name;
-      while (label.length > 1 && context.measureText(`${label}…`).width > maxWidth) label = label.slice(0, -1);
-      if (label !== name) label += "…";
+      const label = group.names.length ? badgeBoostNameLabel(context, name, maxWidth, boostedPlayers) : name;
       context.fillText(label, labelX, cy + 9);
     });
   };
@@ -884,6 +889,10 @@ async function availabilityImageFile(match, availability) {
   lowerGroups.forEach((group, index) => drawPanel(group, margin, lowerTop, lowerWidth, lowerHeight, lowerColumns[index]));
   context.fillStyle = "#bed2dc"; context.font = "700 20px Arial";
   context.fillText("Generated from the live MLSC availability list", 54, logicalHeight - 35);
+  if (allGroups.some(group => group.names.some(name => hasMatchBadgeBoost(boostedPlayers, name)))) {
+    context.fillStyle = "#ffe16a"; context.textAlign = "right";
+    context.fillText(badgeBoostLegend, logicalWidth - 54, logicalHeight - 35);
+  }
   const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
   return blob ? new File([blob], `mlsc-availability-${match.publicCode}.png`, { type: "image/png" }) : null;
 }

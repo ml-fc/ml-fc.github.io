@@ -1,6 +1,6 @@
 import { API } from "../api/endpoints.js";
 import { fieldPositionLabel } from "./team_field.js";
-import { playerBadgeCatalogueRoute } from "./player_badges.js";
+import { playerBadgeCatalogueHref } from "./player_badges.js";
 
 const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -95,7 +95,7 @@ export function ratingGuideHtml(data, { position = "", selected = false } = {}) 
   const rule = Object.hasOwn(guide, position) ? guide[position] : null;
   const roleBonuses = roleBonusLines(guide);
   const backLineDeduction = backLineDeductionLine(guide);
-  return `<p><a href="${playerBadgeCatalogueRoute}">View badge catalogue</a></p>
+  return `<p><a href="${esc(playerBadgeCatalogueHref(data.season?.seasonId || data.seasonId))}">View badge catalogue</a></p>
     <p><b>Final rating = submitted average + bonuses − deductions.</b> The final rating stays between 1.00 and 10.00.</p>
     <p>Start by averaging the ratings submitted for you in that match. Ratings are provisional until the match is completed and its ratings are locked. Each final match rating counts equally toward your season average.</p>
     <p>Save your preferred position before kick-off to qualify for adjustments. The submitted average is used when the saved position, team, or final score is missing.</p>

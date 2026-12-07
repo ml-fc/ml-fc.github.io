@@ -2868,8 +2868,8 @@ body[data-weekly-theme] textarea:focus-visible { outline:none; box-shadow:var(--
 .ratingGuide__examples summary { cursor: pointer; }
 #adminRatingGuide [data-guide-share][hidden] { display: none; }
 .fcPlayerBadges { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin: 6px 0; padding: 0; list-style: none; }
-.fcPlayerBadges li { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border: 1px solid #6d8e98; border-radius: 6px; color: #f8f4df; background: #173b40; font-size: 11px; }
-.fcPlayerBadges svg, .playerBadgePreview svg { width: 18px; height: 18px; flex: 0 0 18px; }
+.fcPlayerBadges li { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border: 1px solid #6d8e98; border-radius: 6px; color: #f8f4df; background: #173b40; font-size: 12px; }
+.fcPlayerBadges svg, .playerBadgePreview svg { width: 22px; height: 22px; flex: 0 0 22px; }
 .fcPlayerBadges b { color: #f1d787; }
 .fcBadgeBoost { margin: 0; padding: 6px 10px; border-radius: 6px; color: #edffef; background: #165942; font-size: 13px; }
 .playerBadgePreview { display: flex; align-items: center; gap: 8px; }
@@ -2879,6 +2879,15 @@ body[data-weekly-theme] textarea:focus-visible { outline:none; box-shadow:var(--
 .badgeAnnouncementActions .btn { min-height: 44px; }
 .badgeCatalogue__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .badgeCatalogue__head .btn { min-height: 44px; }
+.badgeCatalogue [hidden] { display: none; }
+.customBadgeIcons { min-inline-size: 0; margin: 10px 0; padding: 0; border: 0; }
+.customBadgeIcons legend { margin-bottom: 8px; font-size: 14px; font-weight: 750; }
+.customBadgeIcons > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.customBadgeIcons label { position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 56px; padding: 4px; border: 1px solid #b5c9ce; border-radius: 6px; color: #173b40; cursor: pointer; text-align: center; font-size: 11px; }
+.customBadgeIcons label:has(:checked) { border-color: #17594c; background: #dceee7; }
+.customBadgeIcons label:has(:focus-visible) { outline: 2px solid #17594c; outline-offset: 2px; }
+.customBadgeIcons input { position: absolute; width: 1px; height: 1px; margin: 0; clip-path: inset(50%); }
+.customBadgeIcons svg { width: 24px; height: 24px; }
 .badgeCatalogue__boost { margin: 14px 0; padding: 10px 12px; line-height: 1.5; border-left: 3px solid #d9bf78; background: #e9f1ef; color: #193e40; }
 .badgeCatalogue__list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 9px; margin: 0; padding: 0; list-style: none; }
 .badgeCatalogue__list li { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border: 1px solid #c5d6d5; border-radius: 8px; }
@@ -2890,6 +2899,13 @@ body[data-weekly-theme] textarea:focus-visible { outline:none; box-shadow:var(--
 .manageBadgeList small { display: block; }
 .manageBadgeList__actions { display: flex; gap: 6px; }
 .manageBadgeList .btn { min-height: 44px; flex: 0 0 auto; }
+.badgeDeskActions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 18px; }
+.badgeDeskActions .btn, .badgePlayerList .btn { min-height: 44px; }
+.badgePlayerList { margin: 0; padding: 0; list-style: none; }
+.badgePlayerList li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid #d8e3e8; padding: 9px 0; }
+.badgePlayerList li strong { overflow-wrap: anywhere; }
+.badgePlayerList__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+#badgePlayerResults [data-more-badge-players] { margin-top: 10px; }
 .usersActions { flex-wrap: wrap; }
 .seasonMatchRow__adjustment, .seasonMatchRow__ratingNote {
   grid-column: 2 / -1;

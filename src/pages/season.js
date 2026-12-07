@@ -5,7 +5,7 @@ import { getCachedUser } from "../auth.js";
 import { toastError, toastInfo } from "../ui/toast.js";
 import { FIELD_POSITIONS, fieldPositionLabel, positionSuggestionReason } from "../ui/team_field.js";
 import { ratingNumber, ratingBonusFactorLabels, ratingGuideHtml } from "../ui/rating_guide.js";
-import { playerBadgeCatalogueRoute } from "../ui/player_badges.js";
+import { playerBadgeCatalogueHref } from "../ui/player_badges.js";
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>'"]/g, (char) => ({
@@ -106,8 +106,8 @@ function shareSeason(userName, summary, matches) {
 
 export async function renderSeasonPage(root, query = new URLSearchParams()) {
   const userName = getCachedUser()?.name || "Player";
-  const badgeCatalogueLink = `<a href="${playerBadgeCatalogueRoute}">View badge catalogue</a>`;
   let requestedSeason = query.get("seasonId") || "";
+  const badgeCatalogueLink = `<a href="${esc(playerBadgeCatalogueHref(requestedSeason))}" data-season-catalogue>View badge catalogue</a>`;
   let focusPosition = query.get("focus") === "position";
   root.innerHTML = `
     <section class="seasonHero" aria-labelledby="seasonTitle">
@@ -190,6 +190,7 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
   async function loadSeason(seasonId, seasonName, restorePositionFocus = false) {
     const currentRequest = ++request;
     const isCurrent = () => isVisible() && request === currentRequest;
+    for (const link of root.querySelectorAll("[data-season-catalogue]")) link.href = playerBadgeCatalogueHref(seasonId);
     shareButton.disabled = true;
     shareButton.textContent = "Share card";
     shareButton.onclick = null;
@@ -211,6 +212,7 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
       return;
     }
     const cardSeason = out.season?.name || seasonName || "MLSC season";
+    for (const link of root.querySelectorAll("[data-season-catalogue]")) link.href = playerBadgeCatalogueHref(out.seasonId || seasonId);
     if (seasonSelect.disabled) seasonSelect.replaceChildren(new Option(cardSeason, out.seasonId || seasonId));
 
     const positionRules = out.positionRatingGuide;

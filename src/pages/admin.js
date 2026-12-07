@@ -3,7 +3,7 @@ import { matchGroundHtml, matchGroundText, groundValidation } from "../ui/match_
 import { returnTo, backIcon } from '../ui/navigation.js';
 import { openSeasonAwards } from '../ui/awards.js';
 import { ratingGuideHtml, ratingGuideWhatsAppUrl } from "../ui/rating_guide.js";
-import { playerBadgeCatalog, playerBadgeIcon, playerBadgeCatalogueShareUrl } from "../ui/player_badges.js";
+import { badgeBoostLegend, badgeBoostNameLabel, customBadgeIcons, hasMatchBadgeBoost, loadMatchBadgeBoosts, playerBadgeCatalogueEntries, playerBadgeCatalogueHref, playerBadgeCatalogueShareUrl, playerBadgeIcon, playerBadgeIconPath } from "../ui/player_badges.js";
 import { drawFcCard } from "../ui/fc_card.js";
 import { mountTeamField, positionMap, positionRows, defaultPositions, fieldPositionCode } from "../ui/team_field.js";
 // src/pages/admin.js
@@ -25,6 +25,7 @@ const LS_MATCH_DETAIL_PREFIX = "mlfc_match_detail_cache_v2:";   // shared with m
 const LS_USERS_CACHE = "mlfc_admin_users_cache_v1"; // {ts, users}
 const USERS_CACHE_MAX_AGE_MS = 60 * 1000;
 const LS_SETUP_DRAFT_PREFIX = "mlfc_admin_setup_draft_v1:";
+const CLUB_MANAGEMENT_VIEWS = ["club", "seasons", "users", "badges", "appearance", "announcements"];
    // shared with match page
 
 const SEASONS_TTL_MS = 60 * 10000;
@@ -482,6 +483,7 @@ function drawTeamSheetPitch(context, team, x, y, width, height) {
 }
 
 async function teamSheetImageFile(match, when, homeName, homePlayers, awayName = "", awayPlayers = [], positions = {}, captains = [], photos = {}, balance = null) {
+  const boostedPlayers = await loadMatchBadgeBoosts(match);
   const canvas = document.createElement("canvas");
   canvas.width = 2160;
   canvas.height = balance ? 3420 : 3120;
@@ -584,7 +586,7 @@ async function teamSheetImageFile(match, when, homeName, homePlayers, awayName =
         }
         context.font="900 20px Arial";
         const maxLabelWidth=170;
-        const label=fitCanvasLabel(context,name,maxLabelWidth-18);
+        const label=badgeBoostNameLabel(context,name,maxLabelWidth-18,boostedPlayers);
         const labelWidth=context.measureText(label).width+18;
         const sideLabel=role==="GK"||role==="ST";
         const sideDirection=team.upper?-1:1;
@@ -607,7 +609,12 @@ async function teamSheetImageFile(match, when, homeName, homePlayers, awayName =
   }
   context.fillStyle = "#bed2dc";
   context.font = "700 22px Arial";
-  context.fillText("Shared by the Manor Lakes SC club desk", 70, balance ? 1680 : 1515);
+  const footerY = balance ? 1680 : 1515;
+  context.fillText("Shared by the Manor Lakes SC club desk", 70, footerY);
+  if ([...homePlayers, ...awayPlayers].some(name => hasMatchBadgeBoost(boostedPlayers, name))) {
+    context.fillStyle = "#ffe16a"; context.textAlign = "right";
+    context.fillText(badgeBoostLegend, 1010, footerY);
+  }
 
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   return blob ? new File([blob], `mlsc-team-sheet-${match.publicCode}.png`, { type: "image/png" }) : null;
@@ -1048,7 +1055,7 @@ function formatHumanDateTime(dateStr, timeStr) {
 
 function getViewParams(query) {
   const requested = (query.get("view") || "open").toLowerCase();
-  let view = ["open", "past", "manage", "club", "seasons", "users", "appearance", "announcements"].includes(requested) ? requested : "open";
+  let view = ["open", "past", "manage", ...CLUB_MANAGEMENT_VIEWS].includes(requested) ? requested : "open";
   const code = query.get("code") || "";
   if (view === "manage" && !code) view = "open";
   const prev = (query.get("prev") || "open").toLowerCase();
@@ -1181,7 +1188,7 @@ function renderLogin(root) {
 }
 
 function topNavHtml(view) {
-  const club = ["club", "seasons", "users", "appearance", "announcements"].includes(view);
+  const club = CLUB_MANAGEMENT_VIEWS.includes(view);
   return `<nav class="adminPrimaryNav" aria-label="Club Desk">
     <a href="#/admin?view=open" ${!club ? 'aria-current="page"' : ""}>Matches</a>
     <a href="#/admin?view=club" ${club ? 'aria-current="page"' : ""}>Club management</a>
@@ -1290,6 +1297,7 @@ function renderAdminShell(root, view) {
       <div class="adminTools">
         <a href="#/admin?view=seasons"><strong>Seasons <span aria-hidden="true">↗</span></strong><span>Season dates, status and awards</span></a>
         <a href="#/admin?view=users"><strong>Players <span aria-hidden="true">↗</span></strong><span>Player accounts and permissions</span></a>
+        <a href="#/admin?view=badges"><strong>Badges <span aria-hidden="true">↗</span></strong><span>Award and manage player badges</span></a>
         <a href="#/admin?view=appearance"><strong>Appearance <span aria-hidden="true">↗</span></strong><span>Club-wide themes</span></a>
         <a href="#/admin?view=announcements"><strong>Announcements <span aria-hidden="true">↗</span></strong><span>Messages to registered players</span></a>
       </div>
@@ -1306,7 +1314,6 @@ function renderAdminShell(root, view) {
         <button class="btn primary seasonAwardsButton" id="seasonAwards" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v6a4 4 0 0 1-8 0V3Z"/><path d="M8 5H5v3a4 4 0 0 0 4 4m7-7h3v3a4 4 0 0 1-4 4M12 13v5m-4 3h8m-7-3h6v3"/></svg><span>Awards</span></button>
         <button class="btn whatsappBtn" id="shareSeasonLeaders" type="button">Share top 20 player cards</button>
         <button class="btn whatsappBtn" id="shareRatingGuide" type="button" aria-haspopup="dialog">Share rating guide</button>
-        <a class="btn whatsappBtn" href="${escapeHtml(playerBadgeCatalogueShareUrl())}" target="_blank" rel="noopener noreferrer">Share badge catalogue</a>
       </div>
 
       <div id="seasonForm" hidden>
@@ -1343,6 +1350,42 @@ function renderAdminShell(root, view) {
       </div>
     </dialog>
 
+    <section class="card" id="badgesTool" aria-labelledby="badgesToolTitle">
+      <h2 class="h1" id="badgesToolTitle">Badges</h2>
+      <div id="badgeSeasonContext"></div>
+      <div class="badgeDeskActions">
+        <button class="btn primary" id="createCustomBadge" type="button" aria-haspopup="dialog">Create custom badge</button>
+        <a class="btn" id="viewBadgeCatalogue" href="${playerBadgeCatalogueHref()}">View badge catalogue</a>
+        <a class="btn whatsappBtn" id="shareBadgeCatalogue" href="${escapeHtml(playerBadgeCatalogueShareUrl())}" target="_blank" rel="noopener noreferrer">Share badge catalogue</a>
+      </div>
+      <div class="field">
+        <label class="field__label" for="badgePlayerSearch">Search players</label>
+        <input class="input" id="badgePlayerSearch" type="search" placeholder="Search by player name" autocomplete="off" />
+      </div>
+      <p class="small" id="badgePlayerStatus" role="status"></p>
+      <div id="badgePlayerResults"></div>
+
+    <dialog class="fcLogicDialog" id="customBadgeDialog" aria-labelledby="customBadgeTitle">
+      <div class="fcLogicDialog__sheet">
+        <header><h2 class="h1" id="customBadgeTitle">Create custom badge</h2><button type="button" class="fcLogicDialog__close" aria-label="Close">×</button></header>
+        <div class="fcLogicDialog__scroll">
+          <p data-custom-badge-season></p>
+          <form>
+            <div class="field"><label class="field__label" for="customBadgeName">Badge name</label><input class="input" id="customBadgeName" name="name" maxlength="40" required /></div>
+            <div class="field"><label class="field__label" for="customBadgeDescription">What does it recognise?</label><textarea class="input" id="customBadgeDescription" name="description" maxlength="140" rows="2" required></textarea></div>
+            <fieldset class="customBadgeIcons"><legend>Choose an icon</legend>
+              <div>${Object.entries(customBadgeIcons).map(([code, [name]]) => `<label>
+                <input type="radio" name="iconKey" value="${code}" required />
+                <svg viewBox="0 0 24 24" aria-hidden="true">${playerBadgeIcon(code)}</svg><span>${escapeHtml(name)}</span>
+              </label>`).join("")}</div>
+            </fieldset>
+            <button class="btn primary" type="submit">Save custom badge</button>
+          </form>
+          <p data-custom-badge-status role="status"></p>
+        </div>
+      </div>
+    </dialog>
+
     <dialog class="fcLogicDialog" id="playerBadgeDialog" aria-labelledby="playerBadgeTitle">
       <div class="fcLogicDialog__sheet">
         <header><h2 class="h1" id="playerBadgeTitle">Award a badge</h2><button type="button" class="fcLogicDialog__close" aria-label="Close">×</button></header>
@@ -1351,8 +1394,9 @@ function renderAdminShell(root, view) {
           <form>
             <div class="field"><label class="field__label" for="badgeSeason">Season</label><select class="input" id="badgeSeason" required></select></div>
             <div class="field"><label class="field__label" for="badgeType">Badge</label><select class="input" id="badgeType" required>
-              <option value="">Choose a badge</option>${Object.entries(playerBadgeCatalog).map(([code, [name]]) => `<option value="${code}">${escapeHtml(name)}</option>`).join("")}
+              <option value="">Choose a badge</option>
             </select></div>
+            <p class="small" data-badge-options-status role="status" hidden></p>
             <p class="playerBadgePreview" hidden><svg viewBox="0 0 24 24" aria-hidden="true"></svg><span></span></p>
             <p>Each award doubles positive rating bonuses for three matches the player plays. Repeat awards add three more matches at 2×.</p>
             <button class="btn primary" type="submit">Award badge</button>
@@ -1376,6 +1420,7 @@ function renderAdminShell(root, view) {
         </div>
       </div>
     </dialog>
+    </section>
 
     <section class="card themeSettings" id="themeSettingsCard">
       <h2 class="h1">Appearance</h2>
@@ -1482,7 +1527,7 @@ function setAdminChromeVisible(root, visible) {
 
 function showAdminWorkspace(root, view) {
   const matches = view === "open" || view === "past";
-  const club = ["club", "seasons", "users", "appearance", "announcements"].includes(view);
+  const club = CLUB_MANAGEMENT_VIEWS.includes(view);
   root.querySelectorAll(".adminPrimaryNav a").forEach((link, index) => {
     if ((index === 0 && !club) || (index === 1 && club)) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -1492,13 +1537,13 @@ function showAdminWorkspace(root, view) {
     clubOverview: view === "club", clubToolBack: club && view !== "club",
     seasonToolContext: view === "seasons", seasonMgmt: view === "seasons",
     themeSettingsCard: view === "appearance", announcementCard: view === "announcements",
-    playersTool: view === "users", listArea: matches, manageArea: view === "manage"
+    playersTool: view === "users", badgesTool: view === "badges", listArea: matches, manageArea: view === "manage"
   })) root.querySelector(`#${id}`).hidden = !show;
   // Move the single shared selector rather than showing a second selector.
   root.querySelector('#clubToolBack a').onclick = event => {
     event.preventDefault();returnTo('#/admin?view=club', root.dataset.adminPreviousHash);
   };
-  const context = view === "seasons" ? root.querySelector("#seasonToolContext") : root.querySelector(".adminMatchToolbar");
+  const context = root.querySelector(view === "seasons" ? "#seasonToolContext" : view === "badges" ? "#badgeSeasonContext" : ".adminMatchToolbar");
   context.prepend(root.querySelector("#seasonBlock"));
   for (const filter of ["open", "past"]) {
     const link = root.querySelector(filter === "open" ? "#goOpen" : "#goPast");
@@ -1747,6 +1792,7 @@ function bindSeasonSelector(root, routeToken) {
     } else {
       renderListView(root, view);
       if (view === "seasons") bindSeasonMgmt(root, routeToken);
+      if (view === "badges") bindBadgesWorkspace(root, routeToken);
       if (view === "open" || view === "past") {
         const cached = lsGet(matchesKey(MEM.selectedSeasonId));
         const stale = !cached || now() - Number(cached.ts || 0) > ADMIN_MATCH_CACHE_MAX_AGE_MS;
@@ -1755,6 +1801,56 @@ function bindSeasonSelector(root, routeToken) {
       }
     }
   };
+}
+
+function bindBadgesWorkspace(root, routeToken) {
+  const catalogue = root.querySelector("#viewBadgeCatalogue");
+  const share = root.querySelector("#shareBadgeCatalogue");
+  const create = root.querySelector("#createCustomBadge");
+  const dialog = root.querySelector("#customBadgeDialog");
+  const form = dialog.querySelector("form");
+  const submit = form.querySelector('button[type="submit"]');
+  const close = dialog.querySelector(".fcLogicDialog__close");
+  const status = dialog.querySelector("[data-custom-badge-status]");
+  const season = MEM.seasons.find(item => item.seasonId === MEM.selectedSeasonId);
+  catalogue.href = playerBadgeCatalogueHref(season?.seasonId);
+  const refreshShare = async () => {
+    share.href = catalogue.href;
+    const data = await API.seasonBadgeCatalogue(season?.seasonId);
+    if (stillOnAdmin(routeToken) && season?.seasonId === MEM.selectedSeasonId && data?.ok) {
+      share.href = playerBadgeCatalogueShareUrl(data);
+    }
+  };
+  create.disabled = !season || season.status !== "OPEN" || season.positionRatingRules === 0;
+  create.onclick = () => {
+    form.reset();
+    status.textContent = "";
+    dialog.querySelector("[data-custom-badge-season]").textContent = season.name;
+    dialog.showModal();
+    form.elements.name.focus();
+  };
+  close.onclick = () => dialog.close();
+  dialog.oncancel = event => { if (submit.disabled) event.preventDefault(); };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (submit.disabled || !form.reportValidity()) return;
+    const { name, description, iconKey } = Object.fromEntries(new FormData(form));
+    submit.disabled = close.disabled = true;
+    status.textContent = "Saving badge…";
+    const result = await API.adminCreateCustomBadge({ seasonId: season.seasonId, name, description, iconKey });
+    submit.disabled = close.disabled = false;
+    if (!dialog.open || !stillOnAdmin(routeToken)) return;
+    if (!result?.ok) {
+      status.textContent = result?.error || "The badge could not be saved. Try again.";
+      return;
+    }
+    form.reset();
+    status.textContent = `${result.badge.name} added to ${season.name}. It’s ready to award.`;
+    form.elements.name.focus();
+    await refreshShare();
+  };
+  refreshShare();
+  renderBadgePlayers(root, routeToken, season?.seasonId || "");
 }
 
 function bindSeasonMgmt(root, routeToken) {
@@ -2249,7 +2345,7 @@ async function badgeAnnouncementFile(card, award) {
   context.fill();
   context.strokeStyle = "#f3db94";
   context.stroke();
-  const iconPath = playerBadgeCatalog[badge.code]?.[2];
+  const iconPath = playerBadgeIconPath(badge.iconKey || badge.code);
   if (iconPath) {
     context.save();
     context.translate(145, 1070);
@@ -2345,20 +2441,25 @@ function bindBadgeAnnouncement(dialog) {
   return { reset, prepare };
 }
 
+function activeBadgeSeasons() {
+  const dateParts = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Melbourne", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const { year, month, day } = Object.fromEntries(dateParts.map(part => [part.type, part.value]));
+  const today = `${year}-${month}-${day}`;
+  return MEM.seasons.filter(item => item.status === "OPEN" && item.positionRatingRules !== 0 && item.startDate <= today && today <= item.endDate);
+}
+
 function openPlayerBadgeDialog(root, playerName) {
   const dialog = root.querySelector("#playerBadgeDialog");
   const form = dialog.querySelector("form");
   const close = dialog.querySelector(".fcLogicDialog__close");
   const season = form.querySelector("#badgeSeason");
   const badge = form.querySelector("#badgeType");
+  const optionsStatus = form.querySelector("[data-badge-options-status]");
   const preview = form.querySelector(".playerBadgePreview");
   const submit = form.querySelector('button[type="submit"]');
   const status = dialog.querySelector("[data-badge-status]");
   const announcement = bindBadgeAnnouncement(dialog);
-  const dateParts = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Melbourne", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
-  const { year, month, day } = Object.fromEntries(dateParts.map(part => [part.type, part.value]));
-  const today = `${year}-${month}-${day}`;
-  const seasons = MEM.seasons.filter(item => item.status === "OPEN" && item.positionRatingRules !== 0 && item.startDate <= today && today <= item.endDate);
+  const seasons = activeBadgeSeasons();
   let request;
   let active = true;
   dialog.querySelector("[data-badge-player]").textContent = playerName;
@@ -2367,6 +2468,7 @@ function openPlayerBadgeDialog(root, playerName) {
   badge.value = "";
   preview.hidden = true;
   form.hidden = !seasons.length;
+  optionsStatus.hidden = true;
   status.textContent = seasons.length ? "" : "An active season with position ratings is required to award a badge.";
   close.onclick = () => dialog.close();
   dialog.oncancel = event => { if (submit.disabled) event.preventDefault(); };
@@ -2374,12 +2476,37 @@ function openPlayerBadgeDialog(root, playerName) {
     active = false;
     announcement.reset();
   };
-  badge.onchange = () => {
-    const option = playerBadgeCatalog[badge.value];
+  let choices = [];
+  let catalogueRequest = 0;
+  const updatePreview = () => {
+    const option = choices.find(item => item.code === badge.value);
     preview.hidden = !option;
-    preview.querySelector("svg").innerHTML = playerBadgeIcon(badge.value);
-    preview.querySelector("span").textContent = option?.[1] || "";
+    preview.querySelector("svg").innerHTML = playerBadgeIcon(option?.iconKey);
+    preview.querySelector("span").textContent = option?.description || "";
   };
+  const loadOptions = async () => {
+    const selected = season.value;
+    const pending = ++catalogueRequest;
+    if (!selected) return;
+    const renderOptions = customBadges => {
+      const previous = badge.value;
+      choices = playerBadgeCatalogueEntries(customBadges);
+      badge.replaceChildren(new Option("Choose a badge", ""), ...choices.map(option => new Option(option.name, option.code)));
+      badge.value = choices.some(option => option.code === previous) ? previous : "";
+      updatePreview();
+    };
+    renderOptions();
+    optionsStatus.textContent = "Loading custom badges…";
+    optionsStatus.hidden = false;
+    const data = await API.seasonBadgeCatalogue(selected);
+    if (!active || !dialog.open || form.hidden || pending !== catalogueRequest) return;
+    if (data?.ok) {
+      renderOptions(data.customBadges);
+      optionsStatus.hidden = true;
+    } else optionsStatus.textContent = "Custom badges could not be loaded. Reopen to try again.";
+  };
+  badge.onchange = updatePreview;
+  season.onchange = loadOptions;
   form.onsubmit = async event => {
     event.preventDefault();
     if (submit.disabled || !form.reportValidity()) return;
@@ -2401,6 +2528,7 @@ function openPlayerBadgeDialog(root, playerName) {
   };
   dialog.showModal();
   (seasons.length ? badge : close).focus();
+  loadOptions();
 }
 
 function openManageBadgesDialog(root, playerName) {
@@ -2451,7 +2579,7 @@ function openManageBadgesDialog(root, playerName) {
       share.setAttribute("aria-label", `Share ${item.name} awarded ${displayDate}`);
       share.onclick = () => announcement.prepare({
         playerName, seasonId: selected, seasonName: season.selectedOptions[0]?.textContent || "Season",
-        badge: { name: item.name, code: item.badgeCode, boostMatches: result.boostMatchesPerAward },
+        badge: { name: item.name, code: item.badgeCode, iconKey: item.iconKey, boostMatches: result.boostMatchesPerAward },
       });
       remove.setAttribute("aria-label", `Remove ${item.name} awarded ${displayDate}`);
       remove.onclick = async () => {
@@ -2476,6 +2604,61 @@ function openManageBadgesDialog(root, playerName) {
   season.onchange = () => load();
   dialog.showModal();
   load();
+}
+
+async function renderBadgePlayers(root, routeToken, seasonId) {
+  const search = root.querySelector("#badgePlayerSearch");
+  const status = root.querySelector("#badgePlayerStatus");
+  const results = root.querySelector("#badgePlayerResults");
+  const isCurrent = () => stillOnAdmin(routeToken) && seasonId === (MEM.selectedSeasonId || "");
+  const canAward = activeBadgeSeasons().some(season => season.seasonId === seasonId);
+  const pageSize = 20;
+  let limit = pageSize;
+  let users;
+  status.textContent = "Loading players…";
+  results.replaceChildren();
+  search.oninput = null;
+  results.onclick = null;
+  try {
+    users = await getUsersCached();
+  } catch (error) {
+    if (!isCurrent()) return;
+    status.textContent = error?.message || "Could not load players.";
+    const retry = document.createElement("button");
+    retry.className = "btn";
+    retry.type = "button";
+    retry.textContent = "Retry player list";
+    retry.onclick = () => renderBadgePlayers(root, routeToken, seasonId);
+    results.append(retry);
+    return;
+  }
+  if (!isCurrent()) return;
+  const names = (Array.isArray(users) ? users : []).map(user => user?.name).filter(name => typeof name === "string" && name.trim());
+  const renderResults = () => {
+    const query = search.value.trim().toLowerCase();
+    const matching = names.filter(name => name.toLowerCase().includes(query));
+    const seasonNote = canAward ? "" : " Choose an active season to award badges.";
+    status.textContent = matching.length ? `${matching.length} ${matching.length === 1 ? "player" : "players"}.${seasonNote}` : "No players found.";
+    results.innerHTML = matching.length ? `<ul class="badgePlayerList">${matching.slice(0, limit).map(name => `
+      <li><strong>${escapeHtml(name)}</strong><div class="badgePlayerList__actions">
+        <button class="btn primary" type="button" data-award-badge="${encodeURIComponent(name)}" aria-label="Award a badge to ${escapeHtml(name)}" ${canAward ? "" : "disabled"}>Award badge</button>
+        <button class="btn" type="button" data-manage-badges="${encodeURIComponent(name)}" aria-label="Manage badges for ${escapeHtml(name)}" ${seasonId ? "" : "disabled"}>Manage badges</button>
+      </div></li>`).join("")}</ul>
+      ${matching.length > limit ? '<button class="btn" type="button" data-more-badge-players>Show more players</button>' : ""}` : "";
+  };
+  search.oninput = () => { limit = pageSize; renderResults(); };
+  results.onclick = event => {
+    const button = event.target.closest("button");
+    if (!button || !isCurrent()) return;
+    if (button.hasAttribute("data-more-badge-players")) {
+      const previousLimit = limit;
+      limit += pageSize;
+      renderResults();
+      results.querySelectorAll(".badgePlayerList > li")[previousLimit]?.querySelector("button:not([disabled])")?.focus();
+    } else if (button.dataset.awardBadge) openPlayerBadgeDialog(root, decodeURIComponent(button.dataset.awardBadge));
+    else if (button.dataset.manageBadges) openManageBadgesDialog(root, decodeURIComponent(button.dataset.manageBadges));
+  };
+  renderResults();
 }
 
 async function renderUsers(root, opts = {}) {
@@ -2561,8 +2744,6 @@ async function renderUsers(root, opts = {}) {
                   <label class="userStatus"><span class="visuallyHidden">Status for ${escapeHtml(u.name)}</span><select class="userStatus__select" data-user-status="${encodeURIComponent(u.name)}" aria-label="Status for ${escapeHtml(u.name)}">${["ACTIVE","INJURED","UNAVAILABLE","INACTIVE"].map(status => `<option value="${status}" ${status === playerStatus ? "selected" : ""}>${status[0] + status.slice(1).toLowerCase()}</option>`).join("")}</select></label>
                   <button class="userAction" data-toggle-admin="${encodeURIComponent(u.name)}" ${toggleDisabled ? "disabled" : ""} title="${toggleTitle}">${isAdmin ? "Revoke admin" : "Make admin"}</button>
                   <button class="userAction" data-reset-pass="${encodeURIComponent(u.name)}" title="Change password">Password</button>
-                  <button class="userAction" data-award-badge="${encodeURIComponent(u.name)}" aria-label="Award a badge to ${escapeHtml(u.name)}">Award badge</button>
-                  <button class="userAction" data-manage-badges="${encodeURIComponent(u.name)}" aria-label="Manage badges for ${escapeHtml(u.name)}">Manage badges</button>
                   <button class="userAction userAction--danger" data-del-user="${encodeURIComponent(u.name)}" ${isSelf ? "disabled" : ""} title="${isSelf ? "You cannot delete your own admin account" : "Delete user"}">Delete</button>
                 </div>
               </article>`;
@@ -2588,15 +2769,6 @@ async function renderUsers(root, opts = {}) {
   results.onclick = async (event) => {
     const btn = event.target.closest("button");
     if (!btn) return;
-
-    if (btn.matches("[data-award-badge]")) {
-      openPlayerBadgeDialog(root, decodeURIComponent(btn.dataset.awardBadge));
-      return;
-    }
-    if (btn.matches("[data-manage-badges]")) {
-      openManageBadgesDialog(root, decodeURIComponent(btn.dataset.manageBadges));
-      return;
-    }
 
     if (btn.matches("[data-toggle-admin]")) {
       if (!canToggleAdmin) return toastError("Only admins can change admin rights");
@@ -4040,6 +4212,7 @@ export async function renderAdminPage(root, query, token, navigation = {}) {
   showAdminWorkspace(root, view);
   bindSeasonSelector(root, routeToken);
   bindSeasonMgmt(root, routeToken);
+  if (view === "badges") bindBadgesWorkspace(root, routeToken);
   bindCreateMatch(root);
   bindAnnouncement(root, routeToken);
   bindHeaderButtons(root, routeToken);
