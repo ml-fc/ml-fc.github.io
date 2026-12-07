@@ -58,6 +58,7 @@ export function fcCardSvg(card, name, photo = card.photoUrl, edition = cardEditi
   const statChangeY = badges.length ? 658 : (edition ? 628 : 637);
   const footerY = badges.length ? 696 : (edition ? 677 : 672);
   const footerInset = badges.length ? 232 : (edition ? 128 : 184);
+  const crestY = badges.length ? statChangeY + 30 : 648;
   const changedRatings = [["OVR",latestChanges.overall],...STATS.map(stat => [stat,latestChanges.attributes?.[stat]])]
     .map(([stat,value]) => [stat,Math.round(Number(value) || 0)]).filter(([,value]) => value);
   const changeLabel = changedRatings.length ? ` · Latest changes ${changedRatings.map(([stat,value]) => `${stat} ${value > 0 ? "plus" : "minus"} ${Math.abs(value)}`).join(", ")}` : "";
@@ -85,8 +86,10 @@ export function fcCardSvg(card, name, photo = card.photoUrl, edition = cardEditi
         ${STATS.map((stat,i) => `<text x="${76+i*90}" y="${statLabelY}" font-size="${edition ? 23 : 26}" font-weight="700"${edition ? ' opacity=".83" letter-spacing="1"' : ""}>${stat}</text><text x="${76+i*90}" y="${statValueY}" font-size="${edition ? 42 : 43}" font-weight="800" letter-spacing="-1">${score(card.attributes?.[stat])}</text>${ratingChange(latestChanges.attributes?.[stat],58+i*90,statChangeY)}`).join("")}
         <text x="${footerInset}" y="${footerY}" font-size="${edition ? 16 : 13}" font-weight="700" letter-spacing="1.1">${escape(card.status || "LIVE")}</text>
         <text x="${600 - footerInset}" y="${footerY}" font-size="${edition ? 16 : 13}" font-weight="700" letter-spacing="1.1">${Number(card.appearances) || 0} APPS</text>
-        ${edition ? "" : `<path d="M277 648 H323 V674 L300 688 L277 674Z" fill="#302609"/>
-          <text x="300" y="669" fill="#f8db7c" font-size="12" font-weight="900">MLSC</text>`}
+        ${edition ? "" : `<g transform="translate(300 ${crestY})">
+          <path d="M-23 0H23V26L0 40-23 26Z" fill="#302609"/>
+          <text y="21" fill="#f8db7c" font-size="12" font-weight="900">MLSC</text>
+        </g>`}
       </g>
       ${cardBadgeMarks(badges)}
     </g>
