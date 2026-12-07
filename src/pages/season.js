@@ -5,6 +5,7 @@ import { getCachedUser } from "../auth.js";
 import { toastError, toastInfo } from "../ui/toast.js";
 import { FIELD_POSITIONS, fieldPositionLabel, positionSuggestionReason } from "../ui/team_field.js";
 import { ratingNumber, ratingBonusFactorLabels, ratingGuideHtml } from "../ui/rating_guide.js";
+import { playerBadgeCatalogueRoute } from "../ui/player_badges.js";
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>'"]/g, (char) => ({
@@ -105,6 +106,7 @@ function shareSeason(userName, summary, matches) {
 
 export async function renderSeasonPage(root, query = new URLSearchParams()) {
   const userName = getCachedUser()?.name || "Player";
+  const badgeCatalogueLink = `<a href="${playerBadgeCatalogueRoute}">View badge catalogue</a>`;
   let requestedSeason = query.get("seasonId") || "";
   let focusPosition = query.get("focus") === "position";
   root.innerHTML = `
@@ -121,6 +123,7 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
         </div>
         <button class="fcCardInfo" id="fcCardInfo" type="button" aria-label="How player card ratings work">i</button>
       </div>
+      <p class="seasonCatalogueLink">${badgeCatalogueLink}</p>
       <div class="seasonPickerRetry" hidden>
         <span>Could not load the season list.</span>
         <button class="btn" type="button">Retry seasons</button>
@@ -175,6 +178,7 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
   const positionDialog = root.querySelector("#positionRatingDialog");
   const positionStatus = positionForm.querySelector("[role=status]");
   const logicDialog = root.querySelector("#fcLogicDialog");
+  logicDialog.querySelector(".fcLogicDialog__scroll").insertAdjacentHTML("afterbegin", `<p>${badgeCatalogueLink}</p>`);
   root.querySelector("#fcCardInfo").onclick = () => logicDialog.showModal();
   logicDialog.querySelector(".fcLogicDialog__close").onclick = () => logicDialog.close();
   logicDialog.addEventListener("click", event => { if (event.target === logicDialog) logicDialog.close(); });

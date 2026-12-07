@@ -95,7 +95,8 @@ export function ratingGuideHtml(data, { position = "", selected = false } = {}) 
   const rule = Object.hasOwn(guide, position) ? guide[position] : null;
   const roleBonuses = roleBonusLines(guide);
   const backLineDeduction = backLineDeductionLine(guide);
-  return `<p><b>Final rating = submitted average + bonuses − deductions.</b> The final rating stays between 1.00 and 10.00.</p>
+  return `<p><a href="${playerBadgeCatalogueRoute}">View badge catalogue</a></p>
+    <p><b>Final rating = submitted average + bonuses − deductions.</b> The final rating stays between 1.00 and 10.00.</p>
     <p>Start by averaging the ratings submitted for you in that match. Ratings are provisional until the match is completed and its ratings are locked. Each final match rating counts equally toward your season average.</p>
     <p>Save your preferred position before kick-off to qualify for adjustments. The submitted average is used when the saved position, team, or final score is missing.</p>
     ${bonuses ? `<h3>Bonuses for every position</h3>
@@ -104,7 +105,7 @@ export function ratingGuideHtml(data, { position = "", selected = false } = {}) 
     ${roleBonuses.length ? `<h3>Extra bonuses by position</h3>
       <ul>${roleBonuses.map(line => `<li>${esc(line)}</li>`).join("")}</ul>
       <p>These bonuses stack with the team bonuses and depend on how many goals your team concedes.</p>` : ""}
-    ${data.badgeBoostMatchesPerAward ? `<h3>Badge boost</h3><p>Each badge doubles positive rating bonuses for your next ${Number(data.badgeBoostMatchesPerAward)} matches played after the award. Repeat awards add more matches at 2×. The usual deductions and rating limits still apply.</p><a href="${playerBadgeCatalogueRoute}">View badge catalogue</a>` : ""}
+    ${data.badgeBoostMatchesPerAward ? `<h3>Badge boost</h3><p>Each badge doubles positive rating bonuses for your next ${Number(data.badgeBoostMatchesPerAward)} matches played after the award. Repeat awards add more matches at 2×. The usual deductions and rating limits still apply.</p>` : ""}
     ${examples.length ? `<h3>Worked examples</h3>
       <p>Every example starts from an 8.50 submitted average. Goals and assists are zero unless listed.</p>
       <ul class="ratingGuide__examples">${examples.map(example => `<li>

@@ -2798,6 +2798,8 @@ body[data-weekly-theme] textarea:focus-visible { outline:none; box-shadow:var(--
 .seasonCardControls__picker label { color: #d8edf7; font-size: 12px; font-weight: 800; }
 .seasonCardControls__picker select { width: 100%; min-height: 44px; text-overflow: ellipsis; }
 .seasonCardControls .fcCardInfo { flex: 0 0 44px; width: 44px; height: 44px; }
+.seasonCatalogueLink { width: min(100%, 390px); margin: 4px auto 0; }
+.seasonCatalogueLink a { display: inline-flex; align-items: center; min-height: 44px; color: #d8edf7; font-size: 14px; font-weight: 750; }
 .seasonPickerRetry { margin: 10px auto 0; width: min(100%, 390px); }
 .seasonPickerRetry .btn { margin-left: 6px; }
 .seasonPosition {
