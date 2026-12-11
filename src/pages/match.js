@@ -154,7 +154,7 @@ function shouldRefreshOpenMatches(seasonId, { force = false } = {}) {
   return !cache?.matches || age > MATCH_OPEN_CACHE_MAX_AGE_MS;
 }
 
-async function refreshOpenMatches(root, seasons, seasonId, { force = false } = {}) {
+async function refreshOpenMatches(root, seasonId, { force = false } = {}) {
   if (MATCH_OPEN_REFRESH_INFLIGHT) return;
   if (!shouldRefreshOpenMatches(seasonId, { force })) return;
 
@@ -175,7 +175,7 @@ async function refreshOpenMatches(root, seasons, seasonId, { force = false } = {
     if (!listVisible || activeSeason !== seasonId) return;
 
     renderMatchList(root, seasonId, res.matches || []);
-    injectSeasonSelector(root, seasons || ACTIVE_MATCH.seasons || [], seasonId);
+    injectSeasonSelector(root);
     prefetchOpenMatchDetails(res.matches || []);
   } catch {
     // silent background refresh
@@ -192,7 +192,7 @@ function ensureMatchOpenLifecycleRefresh() {
     const root = ACTIVE_MATCH.pageRoot;
     const seasonId = ACTIVE_MATCH.seasonId;
     if (!root || !seasonId) return;
-    refreshOpenMatches(root, ACTIVE_MATCH.seasons || [], seasonId, { force }).catch(() => {});
+    refreshOpenMatches(root, seasonId, { force }).catch(() => {});
   };
 
   window.addEventListener("hashchange", () => {
@@ -672,44 +672,42 @@ function seasonsSelectHtml(seasons, selected) {
 }
 
 
-function injectSeasonSelector(root, seasons, seasonId) {
+function injectSeasonSelector(root) {
   const seasonBlock = root.querySelector("#seasonBlock");
   if (!seasonBlock) return;
 
-  seasonBlock.innerHTML = seasonsSelectHtml(seasons, seasonId);
+  seasonBlock.innerHTML = seasonsSelectHtml(ACTIVE_MATCH.seasons, ACTIVE_MATCH.seasonId);
 
   const sel = root.querySelector("#seasonSelect");
   if (!sel) return;
 
-  sel.onchange = () => {
-    const sid = sel.value;
-    localStorage.setItem(LS_SELECTED_SEASON, sid);
+  sel.onchange = () => selectMatchSeason(root, sel.value);
+}
 
-    const c = lsGet(openKey(sid));
-    renderMatchList(root, sid, c?.matches || []);
-    injectSeasonSelector(root, seasons, sid);
-    prefetchOpenMatchDetails(c?.matches || []);
+function selectMatchSeason(root, seasonId) {
+  if (seasonId) localStorage.setItem(LS_SELECTED_SEASON, seasonId);
+  else localStorage.removeItem(LS_SELECTED_SEASON);
+  const list = root.querySelector("#matchListView");
+  ACTIVE_MATCH.seasonId = seasonId;
+  ACTIVE_MATCH.captainCodes = [];
+  ACTIVE_MATCH.openListStale = false;
 
-    // Update active season + meta check
-    ACTIVE_MATCH.seasonId = sid;
-    ACTIVE_MATCH.listRoot = root.querySelector("#matchListView");
-    setTimeout(() => scheduleMatchMetaCheck("load"), 0);
+  const cached = lsGet(openKey(seasonId));
+  renderMatchList(root, seasonId, cached?.matches || []);
+  injectSeasonSelector(root);
+  prefetchOpenMatchDetails(cached?.matches || []);
 
-    // If this season has no cached open matches yet, fetch once to populate.
-    if (!c || !Array.isArray(c.matches)) {
-      API.publicOpenMatches(sid)
-        .then(res => {
-          if (!res?.ok) return;
-          lsSet(openKey(sid), { ts: now(), matches: res.matches || [] });
-          if (isMatchRouteActive() && ACTIVE_MATCH.seasonId === sid) {
-            renderMatchList(root, sid, res.matches || []);
-            injectSeasonSelector(root, seasons, sid);
-            prefetchOpenMatchDetails(res.matches || []);
-          }
-        })
-        .catch(() => {});
-    }
-  };
+  if (!seasonId || Array.isArray(cached?.matches)) return;
+  API.publicOpenMatches(seasonId)
+    .then(res => {
+      if (!res?.ok) return;
+      lsSet(openKey(seasonId), { ts: now(), matches: res.matches || [] });
+      if (!list.isConnected || root.hidden || list.style.display === "none" || ACTIVE_MATCH.seasonId !== seasonId) return;
+      renderMatchList(root, seasonId, res.matches || []);
+      injectSeasonSelector(root);
+      prefetchOpenMatchDetails(res.matches || []);
+    })
+    .catch(() => {});
 }
 
 
@@ -1617,10 +1615,7 @@ async function loadNextMatchDashboard(host, { force = false } = {}) {
   host.querySelector("[data-next-retry]")?.addEventListener("click", () => loadNextMatchDashboard(host, { force: true }));
 }
 
-async function loadSeasons() {
-  const cached = lsGet(LS_SEASONS_CACHE)?.data;
-  if (cached?.ok) return cached;
-
+async function refreshSeasons() {
   const res = await API.seasons();
   if (res.ok) lsSet(LS_SEASONS_CACHE, { ts: now(), data: res });
   return res;
@@ -1629,12 +1624,8 @@ async function loadSeasons() {
 function pickSelectedSeason(seasonsRes) {
   const seasons = seasonsRes.seasons || [];
   const current = seasonsRes.currentSeasonId || seasons[0]?.seasonId || "";
-  const hadStored = !!localStorage.getItem(LS_SELECTED_SEASON);
-  let selected = localStorage.getItem(LS_SELECTED_SEASON) || "";
-  if (!seasons.some(s=>s.seasonId===selected)) selected = current;
-  if (selected) localStorage.setItem(LS_SELECTED_SEASON, selected);
-  const defaulted = !hadStored;
-  return { seasons, selected, defaulted };
+  const stored = localStorage.getItem(LS_SELECTED_SEASON) || "";
+  return seasons.some(season => season.seasonId === stored) ? stored : current;
 }
 
 async function getPlayersCached() {
@@ -1678,6 +1669,7 @@ async function checkMetaAndShowBanner(pageRoot, seasonId) {
 
   const prev = lsGet(metaKey(seasonId));
   const res = await API.publicMatchesMeta(seasonId);
+  if (!listRoot.isConnected || pageRoot.hidden || listRoot.style.display === "none" || ACTIVE_MATCH.seasonId !== seasonId) return;
 
   if (!res || res.ok !== true) {
     renderBanner(listRoot, "");
@@ -1777,7 +1769,7 @@ async function checkMetaAndShowBanner(pageRoot, seasonId) {
 
     // Refresh UI (IMPORTANT: use pageRoot, not listRoot)
     renderMatchList(pageRoot, seasonId, out.matches || []);
-    injectSeasonSelector(pageRoot, ACTIVE_MATCH.seasons || [], seasonId);
+    injectSeasonSelector(pageRoot);
 
     // Prefetch details for speed
     prefetchOpenMatchDetails(out.matches || []);
@@ -2379,34 +2371,37 @@ export async function renderMatchPage(root, query) {
   }
 
   mountSeasonHome(root);
-  const seasonsRes = await loadSeasons();
+  const list = root.querySelector("#matchListView");
+  const cachedSeasons = lsGet(LS_SEASONS_CACHE)?.data;
+  const seasonRequest = refreshSeasons();
+  const seasonsRes = cachedSeasons?.ok ? cachedSeasons : await seasonRequest;
+  if (!list.isConnected || root.hidden) return;
   if (!seasonsRes.ok) {
     toastError(seasonsRes.error || "Failed to load seasons");
     return;
   }
 
-  const { seasons, selected } = pickSelectedSeason(seasonsRes);
-  const seasonId = selected;
+  const seasonId = pickSelectedSeason(seasonsRes);
+  if (seasonId) localStorage.setItem(LS_SELECTED_SEASON, seasonId);
+  ACTIVE_MATCH.seasons = seasonsRes.seasons || [];
+  ACTIVE_MATCH.pageRoot = root;
+  ACTIVE_MATCH.listRoot = list;
+  ACTIVE_MATCH.seasonId = seasonId;
 
   const openCached = lsGet(openKey(seasonId));
   const openMatches = openCached?.matches || [];
 
   // Render immediately from cache.
   renderMatchList(root, seasonId, openMatches);
-  injectSeasonSelector(root, seasons, seasonId);
+  injectSeasonSelector(root);
 
   const needInitial = !openMatches.length;
   const staleOpenCache = (now() - Number(openCached?.ts || 0)) > MATCH_OPEN_CACHE_MAX_AGE_MS;
   const shouldReloadFetch = isReloadForMatchList() || needInitial || staleOpenCache;
-  if (shouldReloadFetch) {
-    refreshOpenMatches(root, seasons, seasonId, { force: true }).catch(() => {});
+  if (seasonId && shouldReloadFetch) {
+    refreshOpenMatches(root, seasonId, { force: true }).catch(() => {});
   }
 
-  // Save active refs for activation meta checks
-  ACTIVE_MATCH.seasons = seasons;
-  ACTIVE_MATCH.pageRoot = root;
-  ACTIVE_MATCH.listRoot = root.querySelector('#matchListView');
-  ACTIVE_MATCH.seasonId = seasonId;
   ensureMatchOpenLifecycleRefresh();
   // Meta check only on initial load / tab enter (backend-friendly)
   setTimeout(() => scheduleMatchMetaCheck("load"), 0);
@@ -2414,4 +2409,17 @@ export async function renderMatchPage(root, query) {
   // Prefetch details for all cached open matches immediately (background)
   prefetchOpenMatchDetails(openMatches);
 
+  if (!cachedSeasons?.ok) return;
+  const fresh = await seasonRequest;
+  if (!fresh?.ok || !list.isConnected || root.hidden || list.style.display === "none") return;
+  const previous = ACTIVE_MATCH.seasons;
+  ACTIVE_MATCH.seasons = fresh.seasons || [];
+  const selected = pickSelectedSeason(fresh);
+  if (selected !== ACTIVE_MATCH.seasonId) {
+    selectMatchSeason(root, selected);
+  } else if (previous.length !== ACTIVE_MATCH.seasons.length || ACTIVE_MATCH.seasons.some(
+    (season, index) => season.seasonId !== previous[index].seasonId || season.name !== previous[index].name
+  )) {
+    injectSeasonSelector(root);
+  }
 }
