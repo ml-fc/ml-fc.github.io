@@ -88,7 +88,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
 
-const badgeBoostText = 'Each badge doubles positive rating bonuses for the player’s next three matches played. Repeat awards add three more matches at 2×. Standard deductions and the rating cap still apply.';
+const badgeBoostText = 'Each badge doubles positive rating bonuses for the player’s next three eligible matches. Missed matches while injured use the match average and doubled score bonuses. Repeat awards add three more matches at 2×. The rating cap still applies.';
 
 export function playerBadgeCatalogueShareUrl({ season, customBadges } = {}) {
   const catalogueUrl = new URL('./', location.href);

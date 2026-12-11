@@ -28,6 +28,11 @@ function formTone(rating) {
 }
 
 function positionRatingHtml(match) {
+  if (match.injuryBadgeRating) {
+    const { baseRating, bonus } = match.injuryBadgeRating;
+    const capped = Number(baseRating) + Number(bonus) > 10 ? " · capped at 10.00" : "";
+    return `<p class="seasonMatchRow__ratingNote">Match average ${ratingNumber(baseRating)} · doubled score bonus +${ratingNumber(bonus)}${capped}</p>`;
+  }
   if (match.ratingProvisional) return '<p class="seasonMatchRow__ratingNote">Provisional rating · awaiting a locked result</p>';
   const change = match.positionRating;
   if (!change) return "";
@@ -92,7 +97,8 @@ function shareSeason(userName, summary, matches) {
     `${Number(summary.goals || 0)} goals · ${Number(summary.assists || 0)} assists`,
     `${rating} average rating`,
   ];
-  if (matches[0]) lines.push("", `Latest: ${displayClubName(matches[0].title || "Match")} · ${matchResult(matches[0])}`);
+  const lastPlayed = matches.find(match => !match.injuryBadgeRating);
+  if (lastPlayed) lines.push("", `Latest: ${displayClubName(lastPlayed.title || "Match")} · ${matchResult(lastPlayed)}`);
   lines.push("", "Manor Lakes SC · The Lakes, Melbourne");
   const text = lines.join("\n");
   if (navigator.share) {
@@ -292,7 +298,7 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
     const matches = Array.isArray(out.matches) ? out.matches : [];
     const displayRating = value => Number(value).toFixed(positionRules ? 2 : 1);
     const rating = summary.averageRating == null ? "—" : displayRating(summary.averageRating);
-    const finalMatches = matches.filter(match => !match.ratingProvisional && match.rating != null);
+    const finalMatches = matches.filter(match => !match.injuryBadgeRating && !match.ratingProvisional && match.rating != null);
     const latestRatings = finalMatches.slice(0, 8).map(match => match.rating);
     const best = finalMatches.reduce((top, match) => Number(match.rating) > Number(top?.rating || 0) ? match : top, null);
     const card=out.fcCard||{overall:50,position:"CM",attributes:Object.fromEntries(CARD_STATS.map(key=>[key,50])),status:"LIVE",appearances:0};
@@ -318,8 +324,8 @@ export async function renderSeasonPage(root, query = new URLSearchParams()) {
     matchesHost.innerHTML = matches.length ? matches.map((match) => `
       <article class="seasonMatchRow">
         <div class="seasonMatchRow__date"><b>${esc(String(match.date || "").slice(8, 10) || "—")}</b><span>${esc(new Date(`${match.date || "2000-01-01"}T12:00:00`).toLocaleDateString(undefined, { month: "short" }))}</span></div>
-        <div class="seasonMatchRow__main"><strong>${esc(displayClubName(match.title || "Match"))}</strong><span>${esc(displayClubName(match.team || "Squad"))} · ${matchResult(match)}</span></div>
-        <div class="seasonMatchRow__stats"><span>${Number(match.goals || 0)} G</span><span>${Number(match.assists || 0)} A</span><span>${match.rating == null ? "—" : displayRating(match.rating)} R</span></div>
+        <div class="seasonMatchRow__main"><strong>${esc(displayClubName(match.title || "Match"))}</strong><span>${match.injuryBadgeRating ? "Injury badge boost" : esc(displayClubName(match.team || "Squad"))} · ${matchResult(match)}</span></div>
+        <div class="seasonMatchRow__stats">${match.injuryBadgeRating ? "" : `<span>${Number(match.goals || 0)} G</span><span>${Number(match.assists || 0)} A</span>`}<span>${match.rating == null ? "—" : displayRating(match.rating)} R</span></div>
         ${positionRatingHtml(match)}
       </article>`).join("") : `<div class="emptyState"><b>No completed appearances yet</b><span>Your match history will build here through the season.</span></div>`;
 

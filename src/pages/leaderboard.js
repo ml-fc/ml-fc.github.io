@@ -141,20 +141,23 @@ function renderTable(root, rows, sortMode, minimumMatches, searchQuery = "") {
 
 function renderPlayerHistory(dialog, data) {
   const matches = data.matches || [];
+  const appearances = matches.filter(match => !match.injuryBadgeRating).length;
   const goals = matches.reduce((n, m) => n + Number(m.goals || 0), 0);
   const assists = matches.reduce((n, m) => n + Number(m.assists || 0), 0);
-  const rated = matches.filter(m => !m.ratingProvisional && m.rating != null && Number(m.ratingCount || 0) > 0);
+  const rated = matches.filter(m => !m.ratingProvisional && m.rating != null && (m.injuryBadgeRating || Number(m.ratingCount || 0) > 0));
   const avg = rated.length ? rated.reduce((n, m) => n + Number(m.rating || 0), 0) / rated.length : null;
   dialog.innerHTML = `
     <div class="playerSheet">
       <div class="playerSheet__head"><div><div class="small">Season player card</div><div class="h1">${esc(data.playerName)}</div></div><button class="btn gray" type="button" data-close-history aria-label="Close player history">Close</button></div>
       <div class="playerSummary">
-        <div><b>${matches.length}</b><span>Played</span></div><div><b>${goals}</b><span>Goals</span></div><div><b>${assists}</b><span>Assists</span></div><div><b>${matches.reduce((n,m)=>n+Number(m.potmAward||0),0)}</b><span>POTM</span></div><div><b>${avg == null ? "—" : avg.toFixed(2)}</b><span>Rating</span></div>
+        <div><b>${appearances}</b><span>Played</span></div><div><b>${goals}</b><span>Goals</span></div><div><b>${assists}</b><span>Assists</span></div><div><b>${matches.reduce((n,m)=>n+Number(m.potmAward||0),0)}</b><span>POTM</span></div><div><b>${avg == null ? "—" : avg.toFixed(2)}</b><span>Rating</span></div>
       </div>
       <div class="playerMatchList">${matches.map(m => {
         const score = String(m.scoreHome ?? "").trim() !== "" && String(m.scoreAway ?? "").trim() !== "" ? `${esc(m.scoreHome)}–${esc(m.scoreAway)}` : "—";
         const rating = m.rating == null ? "—" : `${Number(m.rating).toFixed(data.positionRatingRules ? 2 : 1)}${m.ratingProvisional ? " provisional" : " R"}`;
-        return `<div class="playerMatch"><div><b>${esc(displayClubName(m.title || "Match"))}${Number(m.potmAward) ? " 🏆" : ""}</b><span>${esc(m.date || "")} · ${esc(displayClubName(m.team || m.type || ""))}</span></div><div class="playerMatch__score">${score}</div><div class="playerMatch__stats"><span>${Number(m.goals || 0)} G</span><span>${Number(m.assists || 0)} A</span><span>${rating}</span><span>${Number(m.potmVotes || 0)} votes</span></div></div>`;
+        const label = m.injuryBadgeRating ? "Injury badge boost" : esc(displayClubName(m.team || m.type || ""));
+        const stats = m.injuryBadgeRating ? `<span>${rating}</span>` : `<span>${Number(m.goals || 0)} G</span><span>${Number(m.assists || 0)} A</span><span>${rating}</span><span>${Number(m.potmVotes || 0)} votes</span>`;
+        return `<div class="playerMatch"><div><b>${esc(displayClubName(m.title || "Match"))}${Number(m.potmAward) ? " 🏆" : ""}</b><span>${esc(m.date || "")} · ${label}</span></div><div class="playerMatch__score">${score}</div><div class="playerMatch__stats">${stats}</div></div>`;
       }).join("") || `<div class="emptyState"><b>No matches yet</b><span>This player has no recorded season history.</span></div>`}</div>
     </div>`;
   dialog.querySelector("[data-close-history]").onclick = () => dialog.close();
