@@ -3496,6 +3496,28 @@ body .adminDesk .btn.gray { color:#173649; background:#e4edf2; border-color:#c6d
 .adminTools strong span { color:#086eaa; }
 .adminTools a > span { color:#526976; font-size:14px; line-height:1.5; }
 .adminDesk #clubToolBack { display:flex; align-items:center; gap:12px; margin-bottom:14px; padding:10px 14px; border:1px solid #c6d6de; border-radius:8px; background:#f4f7f6; color:#526976; font-size:13px; font-weight:700; }
+.adminPlayerTabs { width:fit-content; margin-bottom:16px; }
+.appearanceReport__title { margin:0 0 14px; font-size:18px; }
+.appearanceReport__filters { display:flex; align-items:end; flex-wrap:wrap; gap:12px; }
+.appearanceReport__filters .field { flex:1 1 140px; min-width:0; margin:0; }
+.appearanceReport__filters .input { display:block; width:100%; }
+.appearanceReport__dates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); flex:2 1 310px; gap:12px; min-width:0; }
+.appearanceReport__note { margin:12px 0 0; }
+#playerAppearancesTool [data-appearance-status]:empty { display:none; }
+.appearanceReport__results { margin-top:20px; border:1px solid #c6d6de; border-radius:8px; overflow:hidden; background:#fff; }
+.appearanceReport__head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; }
+.appearanceReport__head h4 { margin:0; font-size:17px; line-height:1.3; }
+.appearanceReport__head .btn { flex:none; width:auto; }
+.appearanceReport__table { width:100%; border-collapse:collapse; }
+.appearanceReport__table th, .appearanceReport__table td { padding:10px 16px; text-align:left; }
+.appearanceReport__table th { background:#e4edf2; font-size:13px; }
+.appearanceReport__table td { border-top:1px solid #e4edf2; }
+.appearanceReport__table :is(th,td):last-child { width:1%; text-align:right; white-space:nowrap; }
+.appearanceReport__table td:last-child { color:#075a87; font-weight:800; font-variant-numeric:tabular-nums; }
+.appearanceReport__shareActions, .appearanceReport__downloads { display:flex; flex-wrap:wrap; gap:10px; }
+.appearanceReport__shareActions { margin-top:16px; }
+.appearanceReport__shareActions a.btn { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
+#playerAppearancesShare [data-appearance-share-status]:empty { display:none; }
 .adminDesk #seasonList { margin-bottom:16px; }
 .adminDesk #seasonForm { margin-top:24px; border-top:1px solid #c6d6de; padding-top:16px; }
 .adminDesk .seasonActions .btn { font-size:13px; }
@@ -3519,6 +3541,7 @@ body:has(.adminCreateDialog[open]) { overflow:hidden; }
   .adminMatchToolbar > .btn { width:100%; }
   .adminTools { grid-template-columns:1fr; gap:10px; }
   .adminTools a { padding:18px; }
+  .appearanceReport__filters > .btn { width:100%; }
   .adminCreateDialog__body { padding:18px 16px calc(20px + env(safe-area-inset-bottom,0px)); }
   .adminCreateDialog__actions { display:grid; grid-template-columns:1fr; }
   .adminDesk .adminMatchRow { padding:12px; }

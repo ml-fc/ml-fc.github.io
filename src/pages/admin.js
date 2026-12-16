@@ -2,6 +2,7 @@ import { displayClubName } from "../club.js";
 import { matchGroundHtml, matchGroundText, groundValidation } from "../ui/match_ground.js";
 import { returnTo, backIcon } from '../ui/navigation.js';
 import { openSeasonAwards } from '../ui/awards.js';
+import { playerAppearancesHtml, mountPlayerAppearances } from "../ui/player_appearances.js";
 import { ratingGuideHtml, ratingGuideWhatsAppUrl } from "../ui/rating_guide.js";
 import { badgeBoostLegend, badgeBoostNameLabel, customBadgeIcons, hasMatchBadgeBoost, loadMatchBadgeBoosts, playerBadgeCatalogueEntries, playerBadgeCatalogueHref, playerBadgeIcon, playerBadgeIconPath } from "../ui/player_badges.js";
 import { drawFcCard } from "../ui/fc_card.js";
@@ -1296,7 +1297,7 @@ function renderAdminShell(root, view) {
       <h2 class="h1" id="clubOverviewTitle">Club management</h2>
       <div class="adminTools">
         <a href="#/admin?view=seasons"><strong>Seasons <span aria-hidden="true">↗</span></strong><span>Season dates, status and awards</span></a>
-        <a href="#/admin?view=users"><strong>Players <span aria-hidden="true">↗</span></strong><span>Player accounts and permissions</span></a>
+        <a href="#/admin?view=users"><strong>Players <span aria-hidden="true">↗</span></strong><span>Player accounts, permissions and match history</span></a>
         <a href="#/admin?view=badges"><strong>Badges <span aria-hidden="true">↗</span></strong><span>Award and manage player badges</span></a>
         <a href="#/admin?view=appearance"><strong>Appearance <span aria-hidden="true">↗</span></strong><span>Club-wide themes</span></a>
         <a href="#/admin?view=announcements"><strong>Announcements <span aria-hidden="true">↗</span></strong><span>Messages to registered players</span></a>
@@ -1507,7 +1508,15 @@ function renderAdminShell(root, view) {
       <div class="field__message" id="announcementMsg" role="status" aria-live="polite"></div>
     </section>
 
-    <section class="card" id="playersTool"><h2 class="h1">Players</h2><div id="usersArea"></div></section>
+    <section class="card" id="playersTool" aria-labelledby="playersToolTitle">
+      <h2 class="h1" id="playersToolTitle">Players</h2>
+      <nav class="adminMatchFilter adminPlayerTabs" aria-label="Players">
+        <a href="#/admin?view=users" id="goPlayerAccounts">Accounts</a>
+        <a href="#/admin?view=users&tab=history" id="goPlayerHistory">History</a>
+      </nav>
+      <div id="usersArea"></div>
+      ${playerAppearancesHtml}
+    </section>
 
     <div id="listArea"></div>
     <div id="manageArea"></div>
@@ -1521,7 +1530,7 @@ function setAdminChromeVisible(root, visible) {
   root.querySelector("#matchWorkspace").hidden = !visible;
 }
 
-function showAdminWorkspace(root, view) {
+function showAdminWorkspace(root, view, playerHistory) {
   const matches = view === "open" || view === "past";
   const club = CLUB_MANAGEMENT_VIEWS.includes(view);
   root.querySelectorAll(".adminPrimaryNav a").forEach((link, index) => {
@@ -1533,8 +1542,13 @@ function showAdminWorkspace(root, view) {
     clubOverview: view === "club", clubToolBack: club && view !== "club",
     seasonToolContext: view === "seasons", seasonMgmt: view === "seasons",
     themeSettingsCard: view === "appearance", announcementCard: view === "announcements",
-    playersTool: view === "users", badgesTool: view === "badges", listArea: matches, manageArea: view === "manage"
+    playersTool: view === "users", usersArea: view === "users" && !playerHistory, playerAppearancesTool: playerHistory,
+    badgesTool: view === "badges", listArea: matches, manageArea: view === "manage"
   })) root.querySelector(`#${id}`).hidden = !show;
+  for (const [id, current] of Object.entries({ goPlayerAccounts: !playerHistory, goPlayerHistory: playerHistory })) {
+    const link = root.querySelector(`#${id}`);
+    if (current) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
+  }
   // Move the single shared selector rather than showing a second selector.
   root.querySelector('#clubToolBack a').onclick = event => {
     event.preventDefault();returnTo('#/admin?view=club', root.dataset.adminPreviousHash);
@@ -4204,14 +4218,18 @@ export async function renderAdminPage(root, query, token, navigation = {}) {
   loadMatchesFromLocal(MEM.selectedSeasonId);
 
   const { view, code, prev } = getViewParams(query);
+  const playerHistory = view === "users" && query.get("tab") === "history";
 
   const mounted = !!root.querySelector("#adminHeaderCard") && root.dataset.adminUser === String(me.name);
   root.dataset.adminUser = String(me.name);
   if (!mounted) renderAdminShell(root, view);
-  showAdminWorkspace(root, view);
+  showAdminWorkspace(root, view, playerHistory);
   bindSeasonSelector(root, routeToken);
   bindSeasonMgmt(root, routeToken);
   if (view === "badges") bindBadgesWorkspace(root, routeToken);
+  if (playerHistory) {
+    mountPlayerAppearances(root.querySelector("#playerAppearancesTool"), MEM.seasons, MEM.selectedSeasonId, () => stillOnAdmin(routeToken));
+  }
   bindCreateMatch(root);
   bindAnnouncement(root, routeToken);
   bindHeaderButtons(root, routeToken);
@@ -4259,7 +4277,7 @@ export async function renderAdminPage(root, query, token, navigation = {}) {
     card.dataset.loaded = "1";
     bindThemeSettings(root).catch(() => { delete card.dataset.loaded; });
   }
-  if (view === "users" && !root.querySelector("#userSearch")) await renderUsers(root);
+  if (view === "users" && !playerHistory && !root.querySelector("#userSearch")) await renderUsers(root);
   if (!stillOnAdmin(routeToken)) return;
   const previousView = LAST_ADMIN_VIEW;
   LAST_ADMIN_VIEW = view;

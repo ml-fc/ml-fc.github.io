@@ -103,6 +103,7 @@ const STATIC_ASSETS = [
   "/src/ui/team_field.js",
   "/src/ui/rating_guide.js",
   "/src/ui/player_badges.js",
+  "/src/ui/player_appearances.js",
   "/src/ui/player_photo.js",
   "/src/ui/fc_card.js",
   "/src/ui/fc_card_editions.js",
